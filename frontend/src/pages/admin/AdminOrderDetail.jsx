@@ -441,7 +441,7 @@ ${d.error ? `<h3>âŒ ERREUR lors de la construction du payload</h3><pre>${d.e
               {detail.discount_amount > 0 && (
                 <div style={{ fontSize: '0.88rem', marginBottom: 7, display: 'flex', justifyContent: 'space-between' }}>
                   <span style={{ color: '#64748b' }}>
-                    {Number(detail.djezzy_campus_discount) > 0 ? 'Remise STUDENT CAMPUS (-10%)' : 'Réduction'}
+                    {Number(detail.djezzy_campus_discount) > 0 ? 'Remise STUDENT CAMPUCE (-10%)' : 'Réduction'}
                   </span>
                   <span style={{ fontWeight: 700, color: '#10b981' }}>- {Number(detail.discount_amount).toLocaleString('fr-DZ')} DA</span>
                 </div>

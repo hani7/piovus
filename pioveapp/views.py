@@ -536,7 +536,7 @@ class DjezzyCampusVerifyAccountView(APIView):
 
         if profile.is_b2b or profile.is_b2b_pending:
             return Response(
-                {'error': "Les comptes B2B ne sont pas éligibles à l'offre STUDENT CAMPUS."},
+                {'error': "Les comptes B2B ne sont pas éligibles à l'offre STUDENT CAMPUCE."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -554,13 +554,13 @@ class DjezzyCampusVerifyAccountView(APIView):
         msisdn = res['msisdn']
         if not res['eligible']:
             return Response(
-                {'error': "Ce numéro de téléphone n'est pas inscrit au programme STUDENT CAMPUS."},
+                {'error': "Ce numéro de téléphone n'est pas inscrit au programme STUDENT CAMPUCE."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         if UserProfile.objects.filter(djezzy_msisdn=msisdn, is_djezzy_campus=True).exclude(user=user).exists():
             return Response(
-                {'error': 'Ce numéro STUDENT CAMPUS est déjà lié à un autre compte.'},
+                {'error': 'Ce numéro STUDENT CAMPUCE est déjà lié à un autre compte.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -637,7 +637,7 @@ class ApplyCouponView(APIView):
             profile = getattr(user, 'profile', None)
             if profile and not profile.is_b2b and profile.is_djezzy_campus:
                 return Response(
-                    {'error': "Votre compte STUDENT CAMPUS bénéficie déjà d'une remise automatique de 10% (non cumulable avec un code promo)."},
+                    {'error': "Votre compte STUDENT CAMPUCE bénéficie déjà d'une remise automatique de 10% (non cumulable avec un code promo)."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -725,7 +725,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         if coupon_id:
             if is_djezzy_campus:
                 return Response(
-                    {'error': 'La remise STUDENT CAMPUS (-10%) est automatique et non cumulable avec un code promo.'},
+                    {'error': 'La remise STUDENT CAMPUCE (-10%) est automatique et non cumulable avec un code promo.'},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             try:

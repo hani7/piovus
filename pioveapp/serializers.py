@@ -239,7 +239,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             from .djezzy_service import normalize_msisdn, check_profile, DjezzyError
             phone = (data.get('phone') or '').strip()
             if not phone:
-                raise serializers.ValidationError({'phone': 'Le numéro de téléphone STUDENT CAMPUS est obligatoire.'})
+                raise serializers.ValidationError({'phone': 'Le numéro de téléphone STUDENT CAMPUCE est obligatoire.'})
             try:
                 msisdn = normalize_msisdn(phone)
             except DjezzyError as exc:
@@ -247,7 +247,7 @@ class RegisterSerializer(serializers.ModelSerializer):
 
             if UserProfile.objects.filter(djezzy_msisdn=msisdn, is_djezzy_campus=True).exists():
                 raise serializers.ValidationError({
-                    'phone': 'Un compte STUDENT CAMPUS est déjà associé à ce numéro de téléphone.'
+                    'phone': 'Un compte STUDENT CAMPUCE est déjà associé à ce numéro de téléphone.'
                 })
 
             try:
@@ -257,7 +257,7 @@ class RegisterSerializer(serializers.ModelSerializer):
 
             if not res.get('eligible'):
                 raise serializers.ValidationError({
-                    'phone': "Ce numéro de téléphone n'est pas inscrit au programme STUDENT CAMPUS."
+                    'phone': "Ce numéro de téléphone n'est pas inscrit au programme STUDENT CAMPUCE."
                 })
             data['_djezzy_msisdn'] = msisdn
 

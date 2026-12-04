@@ -254,14 +254,14 @@ export default function AdminSettings() {
         </div>
       </div>
 
-      {/* STUDENT CAMPUS Partner API */}
+      {/* STUDENT CAMPUCE Partner API */}
       <div className="admin-card" style={{ marginBottom: 24 }}>
         <div className="admin-card-header">
-          <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#358987' }}>🎓 STUDENT CAMPUS (-10% Produits)</h2>
+          <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#358987' }}>🎓 STUDENT CAMPUCE (-10% Produits)</h2>
         </div>
         <div style={{ padding: '20px 24px' }}>
           <p style={{ fontSize: '0.88rem', color: 'var(--admin-text-muted)', marginBottom: 16 }}>
-            Configurez le mode test ou les identifiants OAuth2 <strong style={{ color: '#358987' }}>STUDENT CAMPUS</strong> (UAT / Production). Les identifiants peuvent aussi être définis dans <code>.env</code>.
+            Configurez le mode test ou les identifiants OAuth2 <strong style={{ color: '#358987' }}>STUDENT CAMPUCE</strong> (UAT / Production). Les identifiants peuvent aussi être définis dans <code>.env</code>.
           </p>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 18 }}>
@@ -276,7 +276,7 @@ export default function AdminSettings() {
               </label>
             </div>
             <span style={{ fontWeight: 600, color: form.djezzy_mock_mode ? '#b45309' : 'var(--admin-success)' }}>
-              {form.djezzy_mock_mode ? '🧪 Mode Test actif (sans appel API STUDENT CAMPUS)' : '🌐 Mode API STUDENT CAMPUS réel actif'}
+              {form.djezzy_mock_mode ? '🧪 Mode Test actif (sans appel API STUDENT CAMPUCE)' : '🌐 Mode API STUDENT CAMPUCE réel actif'}
             </span>
           </div>
 

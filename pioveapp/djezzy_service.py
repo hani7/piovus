@@ -116,7 +116,7 @@ def _basic_auth_header(client_id: str, client_secret: str) -> str:
 def _ensure_configured(cfg: dict) -> None:
     if not (cfg['client_id'] and cfg['client_secret'] and cfg['username'] and cfg['password']):
         raise DjezzyConfigError(
-            "Les identifiants de l'API STUDENT CAMPUS ne sont pas encore configurés."
+            "Les identifiants de l'API STUDENT CAMPUCE ne sont pas encore configurés."
         )
 
 
@@ -133,13 +133,13 @@ def _request_token(cfg: dict, payload: dict) -> dict:
     except requests.exceptions.RequestException as exc:
         body = getattr(getattr(exc, 'response', None), 'text', '')
         logger.error('[Djezzy] OAuth2 token error: %s — %s', exc, body)
-        raise DjezzyError("Impossible de s'authentifier auprès de l'API STUDENT CAMPUS.") from exc
+        raise DjezzyError("Impossible de s'authentifier auprès de l'API STUDENT CAMPUCE.") from exc
     except ValueError as exc:
-        raise DjezzyError("Réponse OAuth2 invalide de l'API STUDENT CAMPUS.") from exc
+        raise DjezzyError("Réponse OAuth2 invalide de l'API STUDENT CAMPUCE.") from exc
 
     access_token = data.get('access_token')
     if not access_token:
-        raise DjezzyError("Token d'accès absent de la réponse STUDENT CAMPUS.")
+        raise DjezzyError("Token d'accès absent de la réponse STUDENT CAMPUCE.")
 
     expires_in = int(data.get('expires_in') or 300)
     ttl = max(30, expires_in - 30)
@@ -239,7 +239,7 @@ def check_profile(phone: str) -> dict:
             resp = requests.get(url, headers=headers, timeout=15, verify=cfg['verify_ssl'])
         except requests.exceptions.RequestException as exc:
             logger.error('[Djezzy] check_profile network error for %s: %s', msisdn, exc)
-            raise DjezzyError('Erreur de communication avec STUDENT CAMPUS.') from exc
+            raise DjezzyError('Erreur de communication avec STUDENT CAMPUCE.') from exc
 
         if resp.status_code == 401 and attempt == 0:
             token = get_access_token(force_refresh=True)
@@ -258,9 +258,9 @@ def check_profile(phone: str) -> dict:
             return {'msisdn': msisdn, 'eligible': False, 'raw': data}
 
         logger.error('[Djezzy] check_profile HTTP %s for %s: %s', resp.status_code, msisdn, resp.text[:300])
-        raise DjezzyError(f'Service STUDENT CAMPUS indisponible (HTTP {resp.status_code}).')
+        raise DjezzyError(f'Service STUDENT CAMPUCE indisponible (HTTP {resp.status_code}).')
 
-    raise DjezzyError("Authentification STUDENT CAMPUS refusée.")
+    raise DjezzyError("Authentification STUDENT CAMPUCE refusée.")
 
 
 def subscribe_msisdn(phone: str, first_name: str = '', last_name: str = '', email: str = '') -> dict:
@@ -301,7 +301,7 @@ def subscribe_msisdn(phone: str, first_name: str = '', last_name: str = '', emai
             resp = requests.post(url, json=body, headers=headers, timeout=15, verify=cfg['verify_ssl'])
         except requests.exceptions.RequestException as exc:
             logger.error('[Djezzy] subscribe_msisdn network error for %s: %s', msisdn, exc)
-            raise DjezzyError('Erreur de communication avec STUDENT CAMPUS.') from exc
+            raise DjezzyError('Erreur de communication avec STUDENT CAMPUCE.') from exc
 
         if resp.status_code == 401 and attempt == 0:
             token = get_access_token(force_refresh=True)
@@ -317,9 +317,9 @@ def subscribe_msisdn(phone: str, first_name: str = '', last_name: str = '', emai
             }
 
         logger.error('[Djezzy] subscribe_msisdn HTTP %s for %s: %s', resp.status_code, msisdn, resp.text[:300])
-        raise DjezzyError(f"Échec de l'inscription au programme STUDENT CAMPUS (HTTP {resp.status_code}).")
+        raise DjezzyError(f"Échec de l'inscription au programme STUDENT CAMPUCE (HTTP {resp.status_code}).")
 
-    raise DjezzyError("Authentification STUDENT CAMPUS refusée.")
+    raise DjezzyError("Authentification STUDENT CAMPUCE refusée.")
 
 
 def _safe_json(resp) -> dict:

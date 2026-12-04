@@ -136,7 +136,7 @@ export default function CartPage() {
             {isDjezzyCampus ? (
               <div style={{ background: 'rgba(53, 137, 135, 0.08)', border: '1px solid rgba(53, 137, 135, 0.35)', padding: 12, borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <span style={{ fontWeight: 700, color: '#358987', fontSize: '0.9rem' }}>STUDENT CAMPUS (-10%)</span>
+                  <span style={{ fontWeight: 700, color: '#358987', fontSize: '0.9rem' }}>STUDENT CAMPUCE (-10%)</span>
                   <div style={{ fontSize: '0.82rem', color: '#256462', fontWeight: 600 }}>
                     -{djezzyDiscount.toLocaleString('fr-DZ')} DA sur vos produits (hors livraison)
                   </div>

@@ -133,8 +133,8 @@ export default function Footer() {
               <span className="footer__partner-badge" title="Paiement à la livraison">
                 <img src="/logos/cod.svg" alt="Paiement à la livraison" />
               </span>
-              <span className="footer__partner-badge" title="STUDENT CAMPUS">
-                <img src="/logos/logo-campuce.svg" alt="STUDENT CAMPUS" />
+              <span className="footer__partner-badge" title="STUDENT CAMPUCE">
+                <img src="/logos/logo-campuce.svg" alt="STUDENT CAMPUCE" />
               </span>
             </div>
           </div>

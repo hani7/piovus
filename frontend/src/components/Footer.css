@@ -166,7 +166,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 .footer__partner-badge {
   display: inline-flex;
@@ -217,4 +217,24 @@
   .footer--day .footer__newsletter-col h4 { color: #000; }
   .footer--day .footer__socials a { color: #000; }
   .footer--day .footer__top { border-color: rgba(0, 0, 0, 0.1); }
+}
+
+@media (max-width: 600px) {
+  .footer__partner-logos {
+    gap: 6px;
+    justify-content: center;
+    max-width: 100%;
+  }
+  .footer__partner-badge {
+    height: 36px;
+    padding: 4px 7px;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .footer__partner-badge img {
+    height: 24px;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+  }
 }

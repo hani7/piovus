@@ -71,7 +71,7 @@ export default function AccountLayout({ children }) {
               {isB2B && <span className="b2b-account-profile-label">Compte professionnel B2B</span>}
               <p>{user.email}</p>
               {isDjezzyCampus && (
-                <span className="account-djezzy-pill">STUDENT CAMPUS (-10%)</span>
+                <span className="account-djezzy-pill">STUDENT CAMPUCE (-10%)</span>
               )}
             </div>
             <nav className="account-sidebar__nav" aria-label="Navigation du compte">

@@ -69,12 +69,12 @@ export default function AccountPage() {
               <div className="account-campus-notice account-campus-notice--active">
                 <CheckCircle size={16} />
                 <span>
-                  Avantage <strong style={{ color: '#358987', fontWeight: 700 }}>STUDENT CAMPUS</strong> actif : <strong>-10%</strong> automatiques sur le total des produits (hors livraison), sur tous les modes de paiement.
+                  Avantage <strong style={{ color: '#358987', fontWeight: 700 }}>STUDENT CAMPUCE</strong> actif : <strong>-10%</strong> automatiques sur le total des produits (hors livraison), sur tous les modes de paiement.
                 </span>
               </div>
             ) : (
               <div className="account-campus-notice">
-                Inscrit(e) à <strong style={{ color: '#358987', fontWeight: 700 }}>STUDENT CAMPUS</strong> ?{' '}
+                Inscrit(e) à <strong style={{ color: '#358987', fontWeight: 700 }}>STUDENT CAMPUCE</strong> ?{' '}
                 <Link to="/compte/parametres" className="account-campus-notice__link">
                   Vérifier votre numéro pour profiter de -10%
                 </Link>
@@ -184,15 +184,15 @@ export default function AccountPage() {
       setDjezzyCheck({ status: 'error', message: 'Veuillez saisir votre numéro de téléphone.' })
       return
     }
-    setDjezzyCheck({ status: 'checking', message: 'Vérification STUDENT CAMPUS en cours...' })
+    setDjezzyCheck({ status: 'checking', message: 'Vérification STUDENT CAMPUCE en cours...' })
     try {
       const res = await checkDjezzyCampus(registerForm.phone.trim())
       if (res.data.already_registered) {
-        setDjezzyCheck({ status: 'error', message: 'Un compte STUDENT CAMPUS est déjà associé à ce numéro.' })
+        setDjezzyCheck({ status: 'error', message: 'Un compte STUDENT CAMPUCE est déjà associé à ce numéro.' })
       } else if (res.data.eligible) {
-        setDjezzyCheck({ status: 'eligible', message: 'Numéro STUDENT CAMPUS vérifié ! Vous bénéficierez de -10% sur tous vos produits.' })
+        setDjezzyCheck({ status: 'eligible', message: 'Numéro STUDENT CAMPUCE vérifié ! Vous bénéficierez de -10% sur tous vos produits.' })
       } else {
-        setDjezzyCheck({ status: 'ineligible', message: "Ce numéro n'est pas inscrit au programme STUDENT CAMPUS." })
+        setDjezzyCheck({ status: 'ineligible', message: "Ce numéro n'est pas inscrit au programme STUDENT CAMPUCE." })
       }
     } catch (err) {
       const msg = err?.response?.data?.error || 'Impossible de vérifier ce numéro pour le moment.'
@@ -265,7 +265,7 @@ export default function AccountPage() {
       subtitle: (
         <>
           Suivez vos commandes, cumulez des points fidélité et profitez des avantages{' '}
-          <strong style={{ color: '#358987', fontWeight: 700 }}>STUDENT CAMPUS</strong>.
+          <strong style={{ color: '#358987', fontWeight: 700 }}>STUDENT CAMPUCE</strong>.
         </>
       ),
     },
@@ -425,11 +425,11 @@ export default function AccountPage() {
                   />
                   <div className="auth-campus-copy">
                     <div className="auth-campus-head">
-                      <img src="/logos/logo-campuce.svg" alt="STUDENT CAMPUS" className="auth-campus-logo" />
+                      <img src="/logos/logo-campuce.svg" alt="STUDENT CAMPUCE" className="auth-campus-logo" />
                       <span className="auth-campus-badge">-10% produits</span>
                     </div>
                     <p>
-                      Je suis inscrit(e) à <strong className="auth-campus-brand">STUDENT CAMPUS</strong> (-10% sur le total des produits, hors livraison, sur tous les modes de paiement).
+                      Je suis inscrit(e) à <strong className="auth-campus-brand">STUDENT CAMPUCE</strong> (-10% sur le total des produits, hors livraison, sur tous les modes de paiement).
                     </p>
                   </div>
                 </label>
@@ -442,7 +442,7 @@ export default function AccountPage() {
                       onClick={handleCheckDjezzyPhone}
                       disabled={djezzyCheck.status === 'checking'}
                     >
-                      {djezzyCheck.status === 'checking' ? 'Vérification...' : 'Vérifier mon numéro STUDENT CAMPUS'}
+                      {djezzyCheck.status === 'checking' ? 'Vérification...' : 'Vérifier mon numéro STUDENT CAMPUCE'}
                     </button>
                     {djezzyCheck.message && (
                       <div className={`auth-campus-status ${djezzyCheck.status === 'eligible' ? 'is-ok' : 'is-err'}`}>

@@ -57,9 +57,9 @@ export default function SettingsPage() {
     try {
       const res = await verifyDjezzyCampus(djezzyPhone.trim())
       setUser(res.data.user)
-      setDjezzySuccess('Votre compte STUDENT CAMPUS (-10%) est maintenant activé !')
+      setDjezzySuccess('Votre compte STUDENT CAMPUCE (-10%) est maintenant activé !')
     } catch (err) {
-      setDjezzyError(err.response?.data?.error || "Impossible de vérifier ce numéro STUDENT CAMPUS.")
+      setDjezzyError(err.response?.data?.error || "Impossible de vérifier ce numéro STUDENT CAMPUCE.")
     } finally { setDjezzyLoading(false) }
   }
 
@@ -120,11 +120,11 @@ export default function SettingsPage() {
         </form>
       </div>
 
-      {/* Programme STUDENT CAMPUS */}
+      {/* Programme STUDENT CAMPUCE */}
       {!user.profile?.is_b2b && (
         <div className="settings-card">
           <h2 className="settings-card__title">
-            Programme <span style={{ color: '#358987', fontWeight: 700 }}>STUDENT CAMPUS</span> (-10%)
+            Programme <span style={{ color: '#358987', fontWeight: 700 }}>STUDENT CAMPUCE</span> (-10%)
           </h2>
           {user.profile?.is_djezzy_campus ? (
             <div className="settings-alert settings-alert--success" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -136,14 +136,14 @@ export default function SettingsPage() {
           ) : (
             <>
               <p style={{ fontSize: '0.88rem', color: 'var(--color-gray-600)', marginBottom: 14 }}>
-                Saisissez votre numéro de téléphone inscrit à <strong style={{ color: '#358987', fontWeight: 700 }}>STUDENT CAMPUS</strong> pour activer automatiquement votre réduction de 10% sur les produits.
+                Saisissez votre numéro de téléphone inscrit à <strong style={{ color: '#358987', fontWeight: 700 }}>STUDENT CAMPUCE</strong> pour activer automatiquement votre réduction de 10% sur les produits.
               </p>
               {djezzyError && <div className="settings-alert settings-alert--error">{djezzyError}</div>}
               {djezzySuccess && <div className="settings-alert settings-alert--success">{djezzySuccess}</div>}
               <form onSubmit={handleDjezzyVerify} className="settings-form">
                 <div>
                   <label className="settings-label">
-                    Numéro <span style={{ color: '#358987', fontWeight: 700 }}>STUDENT CAMPUS</span>
+                    Numéro <span style={{ color: '#358987', fontWeight: 700 }}>STUDENT CAMPUCE</span>
                   </label>
                   <input
                     className="settings-input"
@@ -155,7 +155,7 @@ export default function SettingsPage() {
                   />
                 </div>
                 <button type="submit" disabled={djezzyLoading} className="settings-btn settings-btn--primary">
-                  {djezzyLoading ? 'Vérification...' : 'Vérifier et activer STUDENT CAMPUS'}
+                  {djezzyLoading ? 'Vérification...' : 'Vérifier et activer STUDENT CAMPUCE'}
                 </button>
               </form>
             </>

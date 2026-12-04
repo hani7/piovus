@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { getCategories } from '../api/products'
 import apiClient from '../api/client'
@@ -133,8 +133,8 @@ export default function Footer() {
               <span className="footer__partner-badge" title="Paiement à la livraison">
                 <img src="/logos/cod.svg" alt="Paiement à la livraison" />
               </span>
-              <span className="footer__partner-badge" title="Djezzy Student Campuce">
-                <img src="/logos/logo-campuce.svg" alt="Djezzy Student Campuce" />
+              <span className="footer__partner-badge" title="STUDENT CAMPUCE">
+                <img src="/logos/logo-campuce.svg" alt="STUDENT CAMPUCE" />
               </span>
             </div>
           </div>

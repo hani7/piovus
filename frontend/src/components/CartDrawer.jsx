@@ -94,7 +94,7 @@ export default function CartDrawer({ open, onClose }) {
               {isDjezzyCampus && djezzyDiscount > 0 && (
                 <>
                   <div className="cart-drawer__subtotal" style={{ color: '#e30613', fontSize: '0.88rem', marginTop: 4 }}>
-                    <span>Remise Djezzy Campus (-10%)</span>
+                    <span>Remise STUDENT CAMPUCE (-10%)</span>
                     <span>-{djezzyDiscount.toLocaleString('fr-DZ')} DA</span>
                   </div>
                   <div className="cart-drawer__subtotal" style={{ marginTop: 4 }}>

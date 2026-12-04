@@ -1,4 +1,4 @@
-﻿import { useEffect } from 'react'
+import { useEffect } from 'react'
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { LayoutDashboard, Package, MapPin, Settings, LogOut, Gift, Heart, ShoppingBag, BadgeCheck } from 'lucide-react'
@@ -16,6 +16,7 @@ export default function AccountLayout({ children }) {
 
   if (!user) return null
   const isB2B = user.profile?.is_b2b && !user.profile?.is_b2b_pending
+  const isDjezzyCampus = !isB2B && Boolean(user.profile?.is_djezzy_campus)
 
   const navItems = [
     { to: '/compte',            label: 'Tableau de bord',     icon: <LayoutDashboard size={18} /> },
@@ -69,6 +70,9 @@ export default function AccountLayout({ children }) {
               <h3>{(isB2B && user.profile?.company_name) || user.first_name || user.username}</h3>
               {isB2B && <span className="b2b-account-profile-label">Compte professionnel B2B</span>}
               <p>{user.email}</p>
+              {isDjezzyCampus && (
+                <span className="account-djezzy-pill">STUDENT CAMPUCE (-10%)</span>
+              )}
             </div>
             <nav className="account-sidebar__nav" aria-label="Navigation du compte">
               {navItems.map(({ to, label, icon }) => (

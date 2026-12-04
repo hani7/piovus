@@ -53,152 +53,96 @@ export default function AccountPage() {
   }
 
   if (user) {
-    const navItems = [
-      { to: '/compte',            label: 'Tableau de bord', icon: <LayoutDashboard size={18} /> },
-      { to: '/compte/commandes',  label: 'Commandes',       icon: <Package size={18} /> },
-      { to: '/compte/adresses',   label: 'Adresses',        icon: <MapPin size={18} /> },
-      { to: '/compte/fidelite',   label: 'Fidélité',        icon: <Gift size={18} /> },
-      { to: '/compte/favoris',    label: 'Favoris',         icon: <Heart size={18} /> },
-      { to: '/compte/parametres', label: 'Paramètres',      icon: <Settings size={18} /> },
-    ]
     return (
-      <main className="account-page page-enter">
-        <div className="container">
-
-          {/* Mobile tab bar */}
-          <div className="account-tab-bar">
-            {navItems.map(({ to, label, icon }) => (
-              <Link key={to} to={to} className={`account-tab-item ${to === '/compte' ? 'active' : ''}`}>
-                {icon}<span>{label}</span>
-              </Link>
-            ))}
-            <button className="account-tab-item text-danger" onClick={logout}>
-              <LogOut size={18} /><span>Sortir</span>
-            </button>
-          </div>
-
-          {/* Desktop layout */}
-          <div className="account-dashboard-wrapper">
-            {/* Sidebar (desktop only) */}
-            <aside className="account-sidebar account-sidebar--desktop">
-              <div className="account-sidebar__profile">
-                <div className="account-avatar-large">
-                  {user.first_name?.charAt(0) || user.username?.charAt(0)}
-                </div>
-                <h3>{user.first_name || user.username}</h3>
-                <p>{user.email}</p>
-                {user.profile?.is_djezzy_campus && (
-                  <span style={{
-                    display: 'inline-block', marginTop: 8, padding: '4px 10px', borderRadius: 999,
-                    background: '#e30613', color: '#fff', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.03em'
-                  }}>
-                    Djezzy Campus (-10%)
-                  </span>
-                )}
+      <AccountLayout>
+        <div className="account-welcome-banner">
+          <div className="banner-text">
+            <h1>Bienvenue, {user.first_name || user.username} 👋</h1>
+            <p>Gérez vos commandes, adresses et préférences depuis votre espace personnel.</p>
+            {user.profile?.is_djezzy_campus ? (
+              <div className="account-campus-notice account-campus-notice--active">
+                <CheckCircle size={16} />
+                <span>
+                  Avantage <strong>STUDENT CAMPUCE</strong> actif : <strong>-10%</strong> automatiques sur le total des produits (hors livraison), sur tous les modes de paiement.
+                </span>
               </div>
-              <nav className="account-sidebar__nav">
-                <Link to="/compte" className="account-nav-item active"><LayoutDashboard size={20} /> Tableau de bord</Link>
-                <Link to="/compte/commandes" className="account-nav-item"><Package size={20} /> Mes Commandes</Link>
-                <Link to="/compte/adresses" className="account-nav-item"><MapPin size={20} /> Mes Adresses</Link>
-                <Link to="/compte/fidelite" className="account-nav-item"><Gift size={20} /> Fidélité &amp; Portefeuille</Link>
-                <Link to="/compte/parametres" className="account-nav-item"><Settings size={20} /> Paramètres</Link>
-                <button className="account-nav-item text-danger" onClick={logout}><LogOut size={20} /> Déconnexion</button>
-              </nav>
-            </aside>
-
-            {/* Main Content */}
-            <section className="account-content">
-              <div className="account-welcome-banner glassmorphism">
-                <div className="banner-text">
-                  <h1>Bienvenue, {user.first_name || user.username} 👋</h1>
-                  <p>Gérez vos commandes, adresses et préférences depuis votre espace personnel.</p>
-                  {user.profile?.is_djezzy_campus ? (
-                    <div style={{
-                      marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 8,
-                      padding: '6px 12px', borderRadius: 8, background: 'rgba(227, 6, 19, 0.08)',
-                      border: '1px solid rgba(227, 6, 19, 0.25)', color: '#b91c1c', fontSize: '0.85rem', fontWeight: 600
-                    }}>
-                      <CheckCircle size={16} />
-                      Avantage Djezzy Campus actif : -10% automatique sur tous les produits (hors livraison), sur tous les modes de paiement.
-                    </div>
-                  ) : (
-                    <div style={{ marginTop: 10, fontSize: '0.85rem', color: 'var(--color-gray-600)' }}>
-                      Inscrit à <strong>Djezzy Campus</strong> ?{' '}
-                      <Link to="/compte/parametres" style={{ color: '#e30613', fontWeight: 600, textDecoration: 'underline' }}>
-                        Vérifier votre numéro pour profiter de -10%
-                      </Link>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* KPI Bar */}
-              <div className="account-kpi-bar">
-                <div className="account-kpi-item">
-                  <span className="account-kpi-value">
-                    {kpi.ordersCount === null ? '…' : kpi.ordersCount}
-                  </span>
-                  <span className="account-kpi-label">Commandes</span>
-                </div>
-                <div className="account-kpi-item">
-                  <span className="account-kpi-value" style={{ color: 'var(--color-accent)' }}>
-                    {user.profile?.loyalty_points ?? '—'}
-                  </span>
-                  <span className="account-kpi-label">Points fidélité</span>
-                </div>
-                <div className="account-kpi-item">
-                  <span className="account-kpi-value">{wishlistItems.length}</span>
-                  <span className="account-kpi-label">Favoris</span>
-                </div>
-                <div className="account-kpi-item">
-                  <span className="account-kpi-value" style={{ fontSize: '0.85rem' }}>
-                    {kpi.lastOrder ? new Date(kpi.lastOrder.date).toLocaleDateString('fr-DZ', { day:'2-digit', month:'short' }) : '—'}
-                  </span>
-                  <span className="account-kpi-label">Dernière cmd</span>
-                </div>
-              </div>
-
-              <h2 className="section-title">Aperçu de votre compte</h2>
-              <div className="account-dashboard__cards">
-                <Link to="/compte/commandes" className="account-card premium-card" id="account-orders">
-                  <div className="card-icon-wrapper"><Package size={24} /></div>
-                  <div className="card-info">
-                    <h3>Mes Commandes</h3>
-                    <p>{kpi.ordersCount !== null ? `${kpi.ordersCount} commande${kpi.ordersCount !== 1 ? 's' : ''} passée${kpi.ordersCount !== 1 ? 's' : ''}` : 'Consulter l\'historique'}</p>
-                  </div>
-                  <ChevronRight size={20} className="card-chevron" />
-                </Link>
-                <Link to="/compte/adresses" className="account-card premium-card">
-                  <div className="card-icon-wrapper"><MapPin size={24} /></div>
-                  <div className="card-info"><h3>Mes Adresses</h3><p>Gérer vos adresses de livraison</p></div>
-                  <ChevronRight size={20} className="card-chevron" />
-                </Link>
-                <Link to="/compte/favoris" className="account-card premium-card">
-                  <div className="card-icon-wrapper"><Heart size={24} /></div>
-                  <div className="card-info">
-                    <h3>Mes Favoris</h3>
-                    <p>{wishlistItems.length > 0 ? `${wishlistItems.length} produit${wishlistItems.length > 1 ? 's' : ''} sauvegardé${wishlistItems.length > 1 ? 's' : ''}` : 'Aucun favori pour l\'instant'}</p>
-                  </div>
-                  <ChevronRight size={20} className="card-chevron" />
-                </Link>
-                <Link to="/compte/fidelite" className="account-card premium-card">
-                  <div className="card-icon-wrapper"><Gift size={24} /></div>
-                  <div className="card-info">
-                    <h3>Fidélité &amp; Portefeuille</h3>
-                    <p>{user.profile?.loyalty_points ? `${user.profile.loyalty_points} points cumulés` : 'Consulter vos points et bons d\'achat'}</p>
-                  </div>
-                  <ChevronRight size={20} className="card-chevron" />
-                </Link>
-                <Link to="/compte/parametres" className="account-card premium-card">
-                  <div className="card-icon-wrapper"><Settings size={24} /></div>
-                  <div className="card-info"><h3>Paramètres</h3><p>Modifier vos informations personnelles</p></div>
-                  <ChevronRight size={20} className="card-chevron" />
+            ) : (
+              <div className="account-campus-notice">
+                Inscrit(e) à <strong>STUDENT CAMPUCE</strong> ?{' '}
+                <Link to="/compte/parametres" className="account-campus-notice__link">
+                  Vérifier votre numéro pour profiter de -10%
                 </Link>
               </div>
-            </section>
+            )}
           </div>
         </div>
-      </main>
+
+        {/* KPI Bar */}
+        <div className="account-kpi-bar">
+          <div className="account-kpi-item">
+            <span className="account-kpi-value">
+              {kpi.ordersCount === null ? '…' : kpi.ordersCount}
+            </span>
+            <span className="account-kpi-label">Commandes</span>
+          </div>
+          <div className="account-kpi-item">
+            <span className="account-kpi-value" style={{ color: 'var(--color-accent)' }}>
+              {user.profile?.loyalty_points ?? '—'}
+            </span>
+            <span className="account-kpi-label">Points fidélité</span>
+          </div>
+          <div className="account-kpi-item">
+            <span className="account-kpi-value">{wishlistItems.length}</span>
+            <span className="account-kpi-label">Favoris</span>
+          </div>
+          <div className="account-kpi-item">
+            <span className="account-kpi-value" style={{ fontSize: '0.95rem' }}>
+              {kpi.lastOrder ? new Date(kpi.lastOrder.date).toLocaleDateString('fr-DZ', { day:'2-digit', month:'short' }) : '—'}
+            </span>
+            <span className="account-kpi-label">Dernière cmd</span>
+          </div>
+        </div>
+
+        <div className="account-overview-section">
+          <h2 className="section-title">Aperçu de votre compte</h2>
+          <div className="account-dashboard__cards">
+            <Link to="/compte/commandes" className="account-card premium-card" id="account-orders">
+              <div className="card-icon-wrapper"><Package size={22} /></div>
+              <div className="card-info">
+                <h3>Mes Commandes</h3>
+                <p>{kpi.ordersCount !== null ? `${kpi.ordersCount} commande${kpi.ordersCount !== 1 ? 's' : ''} passée${kpi.ordersCount !== 1 ? 's' : ''}` : "Consulter l'historique"}</p>
+              </div>
+              <ChevronRight size={18} className="card-chevron" />
+            </Link>
+            <Link to="/compte/adresses" className="account-card premium-card">
+              <div className="card-icon-wrapper"><MapPin size={22} /></div>
+              <div className="card-info"><h3>Mes Adresses</h3><p>Gérer vos adresses de livraison</p></div>
+              <ChevronRight size={18} className="card-chevron" />
+            </Link>
+            <Link to="/compte/favoris" className="account-card premium-card">
+              <div className="card-icon-wrapper"><Heart size={22} /></div>
+              <div className="card-info">
+                <h3>Mes Favoris</h3>
+                <p>{wishlistItems.length > 0 ? `${wishlistItems.length} produit${wishlistItems.length > 1 ? 's' : ''} sauvegardé${wishlistItems.length > 1 ? 's' : ''}` : "Aucun favori pour l'instant"}</p>
+              </div>
+              <ChevronRight size={18} className="card-chevron" />
+            </Link>
+            <Link to="/compte/fidelite" className="account-card premium-card">
+              <div className="card-icon-wrapper"><Gift size={22} /></div>
+              <div className="card-info">
+                <h3>Fidélité &amp; Portefeuille</h3>
+                <p>{user.profile?.loyalty_points ? `${user.profile.loyalty_points} points cumulés` : "Consulter vos points et bons d'achat"}</p>
+              </div>
+              <ChevronRight size={18} className="card-chevron" />
+            </Link>
+            <Link to="/compte/parametres" className="account-card premium-card">
+              <div className="card-icon-wrapper"><Settings size={22} /></div>
+              <div className="card-info"><h3>Paramètres</h3><p>Modifier vos informations personnelles</p></div>
+              <ChevronRight size={18} className="card-chevron" />
+            </Link>
+          </div>
+        </div>
+      </AccountLayout>
     )
   }
 
@@ -234,15 +178,15 @@ export default function AccountPage() {
       setDjezzyCheck({ status: 'error', message: 'Veuillez saisir votre numéro de téléphone.' })
       return
     }
-    setDjezzyCheck({ status: 'checking', message: 'Vérification Djezzy Campus en cours...' })
+    setDjezzyCheck({ status: 'checking', message: 'Vérification STUDENT CAMPUCE en cours...' })
     try {
       const res = await checkDjezzyCampus(registerForm.phone.trim())
       if (res.data.already_registered) {
-        setDjezzyCheck({ status: 'error', message: 'Un compte Djezzy Campus est déjà associé à ce numéro.' })
+        setDjezzyCheck({ status: 'error', message: 'Un compte STUDENT CAMPUCE est déjà associé à ce numéro.' })
       } else if (res.data.eligible) {
-        setDjezzyCheck({ status: 'eligible', message: 'Numéro Djezzy Campus vérifié ! Vous bénéficierez de -10% sur tous vos produits.' })
+        setDjezzyCheck({ status: 'eligible', message: 'Numéro STUDENT CAMPUCE vérifié ! Vous bénéficierez de -10% sur tous vos produits.' })
       } else {
-        setDjezzyCheck({ status: 'ineligible', message: "Ce numéro n'est pas inscrit au programme Djezzy Campus." })
+        setDjezzyCheck({ status: 'ineligible', message: "Ce numéro n'est pas inscrit au programme STUDENT CAMPUCE." })
       }
     } catch (err) {
       const msg = err?.response?.data?.error || 'Impossible de vérifier ce numéro pour le moment.'
@@ -407,7 +351,7 @@ export default function AccountPage() {
                     style={{ marginTop: 3 }}
                   />
                   <span>
-                    Je suis inscrit(e) à <strong style={{ color: '#e30613' }}>Djezzy Campus</strong>{' '}
+                    Je suis inscrit(e) à <strong style={{ color: '#e30613' }}>STUDENT CAMPUCE</strong>{' '}
                     <span style={{ fontWeight: 500, color: 'var(--color-gray-600)' }}>
                       (-10% sur le total des produits, hors livraison, sur tous les modes de paiement)
                     </span>
@@ -430,7 +374,7 @@ export default function AccountPage() {
                         cursor: 'pointer',
                       }}
                     >
-                      {djezzyCheck.status === 'checking' ? 'Vérification...' : 'Vérifier mon numéro Djezzy Campus'}
+                      {djezzyCheck.status === 'checking' ? 'Vérification...' : 'Vérifier mon numéro STUDENT CAMPUCE'}
                     </button>
                     {djezzyCheck.message && (
                       <div

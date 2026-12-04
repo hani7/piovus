@@ -165,7 +165,8 @@
 .footer__partner-logos {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .footer__partner-badge {
   display: inline-flex;
@@ -173,15 +174,15 @@
   justify-content: center;
   background: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 5px;
-  padding: 4px 8px;
-  height: 32px;
+  border-radius: 6px;
+  padding: 5px 10px;
+  height: 44px;
 }
 .footer__partner-badge img {
   display: block;
-  height: 22px;
+  height: 32px;
   width: auto;
-  max-width: 78px;
+  max-width: 115px;
   object-fit: contain;
 }
 

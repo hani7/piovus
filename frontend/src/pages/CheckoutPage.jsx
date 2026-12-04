@@ -297,7 +297,7 @@ export default function CheckoutPage() {
               background: 'rgba(227, 6, 19, 0.06)', border: '1px solid rgba(227, 6, 19, 0.25)',
               color: '#b91c1c', fontSize: '0.9rem', fontWeight: 600
             }}>
-              Avantage Djezzy Campus actif : <strong>-10%</strong> appliqués automatiquement sur le total des produits (hors livraison) pour tous les modes de paiement.
+              Avantage STUDENT CAMPUCE actif : <strong>-10%</strong> appliqués automatiquement sur le total des produits (hors livraison) pour tous les modes de paiement.
             </div>
           )}
           {!user && (
@@ -306,7 +306,7 @@ export default function CheckoutPage() {
               background: '#fafafa', border: '1px solid var(--color-gray-200)',
               fontSize: '0.86rem', color: 'var(--color-gray-700)'
             }}>
-              Inscrit(e) à <strong style={{ color: '#e30613' }}>Djezzy Campus</strong> ?{' '}
+              Inscrit(e) à <strong style={{ color: '#e30613' }}>STUDENT CAMPUCE</strong> ?{' '}
               <Link to="/compte" style={{ color: '#e30613', fontWeight: 700, textDecoration: 'underline' }}>
                 Connectez-vous ou créez votre compte
               </Link>{' '}
@@ -524,7 +524,7 @@ export default function CheckoutPage() {
             </div>
             {isDjezzyCampus && djezzyDiscount > 0 ? (
               <div className="checkout-summary__row" style={{ color: '#e30613', fontWeight: 600 }}>
-                <span>Djezzy Campus (-10% produits)</span>
+                <span>STUDENT CAMPUCE (-10% produits)</span>
                 <span>-{djezzyDiscount.toLocaleString('fr-DZ')} DA</span>
               </div>
             ) : coupon && (

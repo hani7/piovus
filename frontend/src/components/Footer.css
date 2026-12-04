@@ -139,6 +139,17 @@
   color: #666;
   letter-spacing: 0.05em;
 }
+.footer__legal {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.footer__legal-links {
+  display: flex;
+  align-items: center;
+}
 .footer__legal a {
   color: #666;
   text-decoration: none;
@@ -151,6 +162,28 @@
   margin: 0 10px;
   opacity: 0.5;
 }
+.footer__partner-logos {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.footer__partner-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  padding: 3px 6px;
+  height: 24px;
+}
+.footer__partner-badge img {
+  display: block;
+  height: 16px;
+  width: auto;
+  max-width: 56px;
+  object-fit: contain;
+}
 
 @media (max-width: 900px) {
   .footer__top {
@@ -161,6 +194,9 @@
     flex-direction: column;
     gap: 15px;
     text-align: center;
+  }
+  .footer__legal {
+    justify-content: center;
   }
 }
 
@@ -175,6 +211,7 @@
   .footer--day .footer__newsletter-col p,
   .footer--day .footer__bottom,
   .footer--day .footer__legal a { color: #666; }
+  .footer--day .footer__partner-badge { border-color: rgba(0, 0, 0, 0.12); }
   .footer--day .footer__links-col h4,
   .footer--day .footer__newsletter-col h4 { color: #000; }
   .footer--day .footer__socials a { color: #000; }

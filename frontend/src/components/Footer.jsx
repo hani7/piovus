@@ -118,9 +118,25 @@ export default function Footer() {
             &copy; {new Date().getFullYear()} Piove Cosmetics. Tous droits reserves.
           </div>
           <div className="footer__legal">
-            <Link to="/conditions">Conditions d'Utilisation</Link>
-            <span className="separator">|</span>
-            <Link to="/confidentialite">Politique de Confidentialite</Link>
+            <div className="footer__legal-links">
+              <Link to="/conditions">Conditions d'Utilisation</Link>
+              <span className="separator">|</span>
+              <Link to="/confidentialite">Politique de Confidentialite</Link>
+            </div>
+            <div className="footer__partner-logos" aria-label="Moyens de paiement et partenaires">
+              <span className="footer__partner-badge" title="CIB">
+                <img src="/logos/cib.svg" alt="CIB" />
+              </span>
+              <span className="footer__partner-badge" title="Algérie Poste / Edahabia">
+                <img src="/logos/poste.png" alt="Algérie Poste" />
+              </span>
+              <span className="footer__partner-badge" title="Paiement à la livraison">
+                <img src="/logos/cod.svg" alt="Paiement à la livraison" />
+              </span>
+              <span className="footer__partner-badge" title="Djezzy Student Campuce">
+                <img src="/logos/logo-campuce.svg" alt="Djezzy Student Campuce" />
+              </span>
+            </div>
           </div>
         </div>
       </div>

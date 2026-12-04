@@ -661,6 +661,12 @@ class ApplyCouponView(APIView):
         if not coupon.is_valid():
             return Response({'error': 'Ce code promo est expir├® ou a atteint sa limite d\'utilisation.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        if coupon.user_id and (not user or not user.is_authenticated or user.pk != coupon.user_id):
+            return Response(
+                {'error': "Ce bon d'achat est personnel et réservé à un autre compte."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         if coupon.min_order_value and cart_total < coupon.min_order_value:
             return Response({'error': f'Ce code n├®cessite un minimum d\'achat de {coupon.min_order_value} DA.'}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -728,6 +734,11 @@ class OrderViewSet(viewsets.ModelViewSet):
                 return Response({'error': 'Ce code promo est invalide.'}, status=status.HTTP_400_BAD_REQUEST)
             if not coupon.is_valid():
                 return Response({'error': 'Ce code promo est expiré ou inactif.'}, status=status.HTTP_400_BAD_REQUEST)
+            if coupon.user_id and (not request.user or not request.user.is_authenticated or request.user.pk != coupon.user_id):
+                return Response(
+                    {'error': "Ce bon d'achat est personnel et réservé à un autre compte."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
         priced_items = []
         total = 0
         active_field = 'is_b2b_active' if is_b2b_user else 'is_active'
@@ -869,7 +880,11 @@ class OrderViewSet(viewsets.ModelViewSet):
             try:
                 c = Coupon.objects.get(pk=coupon_id)
                 c.times_used += 1
-                c.save(update_fields=['times_used'])
+                update_fields = ['times_used']
+                if c.usage_limit and c.times_used >= c.usage_limit:
+                    c.is_active = False
+                    update_fields.append('is_active')
+                c.save(update_fields=update_fields)
             except Coupon.DoesNotExist:
                 pass
 
@@ -1237,34 +1252,37 @@ class AdminBannerViewSet(ActivityLogMixin, viewsets.ModelViewSet):
 def handle_loyalty_points(order, old_status, new_status):
     if old_status != 'fulfilled' and new_status == 'fulfilled':
         try:
-            if not order.user:
-                return  # Commande invit├® ÔÇö pas de points
-            # Refresh profile depuis la DB pour ├®viter donn├®es stale
-            try:
-                profile = order.user.profile
-                profile.refresh_from_db()
-            except Exception:
-                return  # Pas de profil
-            if profile.is_b2b:
-                return  # Pas de points pour B2B
-            points_to_add = int(order.total or 0)
-            if points_to_add <= 0:
-                return
-            profile.loyalty_points += points_to_add
-            while profile.loyalty_points >= 5000:
-                profile.loyalty_points -= 5000
-                import uuid
-                from .models import Coupon
-                code = f"FIDELITE-{order.user.id}-{uuid.uuid4().hex[:6].upper()}"
-                Coupon.objects.create(
-                    code=code,
-                    user=order.user,
-                    discount_type='percentage',
-                    discount_value=10,
-                    usage_limit=1,
-                    is_active=True
-                )
-            profile.save(update_fields=['loyalty_points'])
+            with transaction.atomic():
+                locked_order = Order.objects.select_for_update().get(pk=order.pk)
+                if locked_order.loyalty_awarded or not locked_order.user_id:
+                    return  # Déjà attribués ou commande invité
+                try:
+                    profile = UserProfile.objects.select_for_update().get(user_id=locked_order.user_id)
+                except UserProfile.DoesNotExist:
+                    return
+                if profile.is_b2b:
+                    return  # Pas de points pour B2B
+                points_to_add = int(locked_order.total or 0)
+                if points_to_add <= 0:
+                    return
+                profile.loyalty_points += points_to_add
+                while profile.loyalty_points >= 5000:
+                    profile.loyalty_points -= 5000
+                    import uuid
+                    from .models import Coupon
+                    code = f"FIDELITE-{locked_order.user_id}-{uuid.uuid4().hex[:6].upper()}"
+                    Coupon.objects.create(
+                        code=code,
+                        user_id=locked_order.user_id,
+                        discount_type='percentage',
+                        discount_value=10,
+                        usage_limit=1,
+                        is_active=True
+                    )
+                profile.save(update_fields=['loyalty_points'])
+                locked_order.loyalty_awarded = True
+                locked_order.save(update_fields=['loyalty_awarded'])
+                order.loyalty_awarded = True
         except Exception as e:
             import logging
             logging.getLogger(__name__).error(f"Loyalty points error for order {order.id}: {e}")
@@ -2688,14 +2706,15 @@ class AdminB2BRequestViewSet(viewsets.ReadOnlyModelViewSet):
         user.profile = profile
         user.profile.is_b2b_pending = False
         user.profile.is_b2b = True
+        user.profile.is_djezzy_campus = False
         user.profile.save()
         
         # Synchroniser l'objet Customer correspondant pour que ses commandes soient bien identifiees B2B
         from .models import Customer
         if user.profile.phone:
-            Customer.objects.filter(phone=user.profile.phone).update(is_b2b=True)
+            Customer.objects.filter(phone=user.profile.phone).update(is_b2b=True, is_djezzy_campus=False)
         if user.email:
-            Customer.objects.filter(email__iexact=user.email).update(is_b2b=True)
+            Customer.objects.filter(email__iexact=user.email).update(is_b2b=True, is_djezzy_campus=False)
         
         from .models import UserActivityLog
         UserActivityLog.objects.create(
@@ -3224,9 +3243,17 @@ class BoutiqueOrderViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=['post'])
     def confirm(self, request, pk=None):
         order = self.get_object()
+        old_status = order.status
         order.boutique_status = 'collected'
         order.status = 'fulfilled'
         order.save(update_fields=['boutique_status', 'status'])
+        if old_status != 'fulfilled':
+            OrderStatusHistory.objects.create(
+                order=order,
+                status='fulfilled',
+                notes='Retrait confirmé en boutique.'
+            )
+            handle_loyalty_points(order, old_status, 'fulfilled')
         return Response({'detail': 'Commande confirmée — retrait effectué.'})
 
     @action(detail=True, methods=['post'])

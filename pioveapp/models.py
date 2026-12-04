@@ -434,6 +434,7 @@ class Order(models.Model):
     coupon = models.ForeignKey(Coupon, on_delete=models.SET_NULL, null=True, blank=True, related_name='orders')
     discount_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     djezzy_campus_discount = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="Remise Djezzy Campus")
+    loyalty_awarded = models.BooleanField(default=False, verbose_name="Points de fidélité attribués")
 
     # Separate customer-facing sequence for B2B orders; the primary key remains internal.
     b2b_order_number = models.PositiveIntegerField(null=True, blank=True, unique=True)

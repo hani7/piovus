@@ -237,7 +237,7 @@ export default function AdminCustomers() {
                       {c.is_newsletter && (
                         <span className="badge" style={{ background: '#ec4899', color: '#fff', fontWeight: 600 }}>Newsletter</span>
                       )}
-                      {c.is_djezzy_campus && (
+                      {!c.is_b2b && c.is_djezzy_campus && (
                         <span className="badge" style={{ background: '#e30613', color: '#fff', fontWeight: 600 }}>STUDENT CAMPUCE</span>
                       )}
                     </div>

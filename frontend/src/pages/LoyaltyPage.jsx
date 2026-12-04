@@ -16,7 +16,12 @@ export default function LoyaltyPage() {
 
   const profile = user.profile || {}
   const points = profile.loyalty_points || 0
-  const coupons = user.coupons || []
+  const coupons = (user.coupons || []).filter(
+    (c) =>
+      c.is_active &&
+      (!c.usage_limit || c.times_used < c.usage_limit) &&
+      (!c.end_date || new Date(c.end_date) > new Date())
+  )
   const progressPercent = Math.min((points / 5000) * 100, 100)
 
   const handleCopy = (code) => {
@@ -63,11 +68,15 @@ export default function LoyaltyPage() {
         </div>
       ) : (
         <div className="loyalty-coupon-list">
-          {coupons.filter(c => c.is_active).map(coupon => (
+          {coupons.map(coupon => (
             <div key={coupon.id} className="loyalty-coupon-card">
               <div className="loyalty-coupon-card__bar" />
               <div className="loyalty-coupon-card__label">Remise fidélité</div>
-              <div className="loyalty-coupon-card__amount">-10%</div>
+              <div className="loyalty-coupon-card__amount">
+                {coupon.discount_type === 'fixed'
+                  ? `-${parseFloat(coupon.discount_value).toLocaleString('fr-DZ')} DA`
+                  : `-${parseFloat(coupon.discount_value)}%`}
+              </div>
               <div className="loyalty-coupon-card__row">
                 <div className="loyalty-coupon-card__code">{coupon.code}</div>
                 <button

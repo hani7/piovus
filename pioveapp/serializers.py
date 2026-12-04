@@ -647,6 +647,8 @@ class AdminOrderSerializer(serializers.ModelSerializer):
         return False
 
     def get_is_djezzy_campus(self, obj):
+        if self.get_is_b2b(obj):
+            return False
         if obj.djezzy_campus_discount and obj.djezzy_campus_discount > 0:
             return True
         if obj.user and hasattr(obj.user, 'profile') and obj.user.profile.is_djezzy_campus:

@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { useWishlistStore } from '../store/wishlistStore'
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google'
-import { LayoutDashboard, Package, MapPin, Settings, LogOut, ChevronRight, Gift, Heart, CheckCircle, AlertCircle } from 'lucide-react'
+import { CheckCircle, AlertCircle, LogIn, UserPlus, Building2, Eye, EyeOff, Upload } from 'lucide-react'
 import { checkDjezzyCampus } from '../api/auth'
 import client from '../api/client'
 import AccountLayout from './AccountLayout'
@@ -14,7 +14,7 @@ const GOOGLE_CLIENT_ID = "746718168962-ff9ui2vodk8emeioidd6ka5ai1p9qjos.apps.goo
 const FACEBOOK_APP_ID = "FACEBOOK_APP_ID_PLACEHOLDER"
 
 export default function AccountPage() {
-  const { user, login, register, registerB2B, socialLoginAction, isLoading, error, logout } = useAuthStore()
+  const { user, login, register, registerB2B, socialLoginAction, isLoading, error, logout, refreshUser } = useAuthStore()
   const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState('login')
   const { items: wishlistItems } = useWishlistStore()
@@ -28,10 +28,16 @@ export default function AccountPage() {
   const [b2bForm, setB2bForm] = useState({
     company_name: '', nrc: '', username: '', email: '', phone: '', password: '', password2: '', nrc_file: null
   })
+  const [showLoginPwd, setShowLoginPwd] = useState(false)
+  const [showRegPwd, setShowRegPwd] = useState(false)
+  const [showB2bPwd, setShowB2bPwd] = useState(false)
 
   // KPI stats
   const [kpi, setKpi] = useState({ ordersCount: null, lastOrder: null })
   useEffect(() => {
+    if (user) {
+      refreshUser()
+    }
     if (user && !isB2B) {
       client.get('/orders/').then(res => {
         const orders = Array.isArray(res.data) ? res.data : (res.data.results || [])
@@ -42,7 +48,7 @@ export default function AccountPage() {
         })
       }).catch(() => {})
     }
-  }, [user, isB2B])
+  }, [user?.id, isB2B])
 
   if (isB2B) {
     return (
@@ -229,10 +235,12 @@ export default function AccountPage() {
   }
 
   const SocialButtons = () => (
-    <div className="social-auth" style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      <div style={{ textAlign: 'center', marginBottom: '10px', fontSize: '0.9em', color: '#666' }}>Ou continuer avec</div>
+    <div className="auth-social-wrap">
+      <div className="auth-divider">
+        <span>Ou continuer avec</span>
+      </div>
       <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-        <div style={{ display: 'flex', justifyContent: 'center' }}>
+        <div className="auth-google-btn-wrap">
           <GoogleLogin
             onSuccess={handleGoogleSuccess}
             onError={() => alert('Échec de la connexion Google')}
@@ -245,75 +253,143 @@ export default function AccountPage() {
     </div>
   )
 
+  const authMeta = {
+    login: {
+      eyebrow: 'Espace Client Piové',
+      title: 'Bon retour parmi nous',
+      subtitle: 'Connectez-vous avec votre nom d’utilisateur, email ou numéro de téléphone.',
+    },
+    register: {
+      eyebrow: 'Nouveau Compte Client',
+      title: 'Créer votre compte',
+      subtitle: 'Suivez vos commandes, cumulez des points fidélité et profitez des avantages STUDENT CAMPUCE.',
+    },
+    b2b: {
+      eyebrow: 'Portail Professionnel',
+      title: 'Rejoindre l’Espace B2B',
+      subtitle: 'Accédez aux tarifs grossistes et commandez par boîte ou carton après validation de votre dossier.',
+    },
+  }[activeTab]
+
   return (
     <main className="account-page account-auth-page page-enter">
+      <div className="container auth-shell">
+        <header className="auth-header">
+          <span className={`auth-eyebrow ${activeTab === 'b2b' ? 'auth-eyebrow--b2b' : ''}`}>
+            {authMeta.eyebrow}
+          </span>
+          <h1 className="auth-title">{authMeta.title}</h1>
+          <p className="auth-subtitle">{authMeta.subtitle}</p>
+        </header>
 
-      {/* Tabs */}
-      <div className="auth-tabs-row">
-        <button
-          className={`auth-tab-pill ${activeTab === 'login' ? 'active' : ''}`}
-          onClick={() => setActiveTab('login')}
-          id="tab-login"
-        >Connexion</button>
-        <button
-          className={`auth-tab-pill ${activeTab === 'register' ? 'active' : ''}`}
-          onClick={() => setActiveTab('register')}
-          id="tab-register"
-        >Inscription Client</button>
-        <button
-          className={`auth-tab-pill ${activeTab === 'b2b' ? 'active' : ''}`}
-          onClick={() => setActiveTab('b2b')}
-          id="tab-b2b"
-        >Espace B2B</button>
-      </div>
-
-      {error && <div className="auth-error container" style={{ maxWidth: 520, margin: '0 auto 16px' }}>{error}</div>}
-
-      {/* LOGIN */}
-      {activeTab === 'login' && (
-        <div className="container auth-single-wrap">
-          <form className="auth-form-card" onSubmit={handleLogin} id="form-login">
-            <div className="form-group">
-              <label className="form-label" htmlFor="login_username">Nom d'utilisateur, Email ou Téléphone</label>
-              <input className="form-input" id="login_username" value={loginForm.username} onChange={(e) => setLoginForm({...loginForm, username: e.target.value})} placeholder="Nom d'utilisateur, email ou 07XXXXXXXX" required />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="login_password">Mot de passe</label>
-              <input className="form-input" type="password" id="login_password" value={loginForm.password} onChange={(e) => setLoginForm({...loginForm, password: e.target.value})} required />
-            </div>
-            <button type="submit" className="btn btn-black auth-submit" disabled={isLoading} id="btn-login">
-              {isLoading ? 'Connexion...' : 'Se connecter'}
-            </button>
-            <div style={{ textAlign: 'center', marginTop: 16, fontSize: '0.9rem' }}>
-              Vous êtes un professionnel ? <span style={{ color: 'var(--color-primary)', cursor: 'pointer', fontWeight: 600 }} onClick={() => setActiveTab('b2b')}>Rejoignez l'Espace B2B</span>
-            </div>
-            {SocialButtons()}
-          </form>
+        {/* Tabs */}
+        <div className="auth-tabs-row" role="tablist">
+          <button
+            type="button"
+            className={`auth-tab-pill ${activeTab === 'login' ? 'active' : ''}`}
+            onClick={() => setActiveTab('login')}
+            id="tab-login"
+          >
+            <LogIn size={15} />
+            <span>Connexion</span>
+          </button>
+          <button
+            type="button"
+            className={`auth-tab-pill ${activeTab === 'register' ? 'active' : ''}`}
+            onClick={() => setActiveTab('register')}
+            id="tab-register"
+          >
+            <UserPlus size={15} />
+            <span>Inscription Client</span>
+          </button>
+          <button
+            type="button"
+            className={`auth-tab-pill ${activeTab === 'b2b' ? 'active' : ''}`}
+            onClick={() => setActiveTab('b2b')}
+            id="tab-b2b"
+          >
+            <Building2 size={15} />
+            <span>Espace B2B</span>
+          </button>
         </div>
-      )}
 
-      {/* INSCRIPTION CLIENT (B2C) */}
-      {activeTab === 'register' && (
-        <div className="container auth-single-wrap">
-          <form className="auth-form-card" onSubmit={handleRegister} id="form-register">
-              <div className="checkout-grid-2">
+        {error && <div className="auth-error">{error}</div>}
+
+        {/* LOGIN */}
+        {activeTab === 'login' && (
+          <div className="auth-single-wrap">
+            <form className="auth-form-card" onSubmit={handleLogin} id="form-login">
+              <div className="form-group">
+                <label className="form-label" htmlFor="login_username">Nom d'utilisateur, Email ou Téléphone</label>
+                <input
+                  className="form-input"
+                  id="login_username"
+                  value={loginForm.username}
+                  onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
+                  placeholder="Nom d'utilisateur, email ou 07XXXXXXXX"
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="login_password">Mot de passe</label>
+                <div className="auth-password-wrap">
+                  <input
+                    className="form-input"
+                    type={showLoginPwd ? 'text' : 'password'}
+                    id="login_password"
+                    value={loginForm.password}
+                    onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                    placeholder="Votre mot de passe"
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="auth-password-toggle"
+                    onClick={() => setShowLoginPwd(v => !v)}
+                    aria-label="Afficher ou masquer le mot de passe"
+                  >
+                    {showLoginPwd ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+              </div>
+              <button type="submit" className="btn btn-black auth-submit" disabled={isLoading} id="btn-login">
+                {isLoading ? 'Connexion...' : 'Se connecter'}
+              </button>
+              <div className="auth-switch-hint">
+                Vous êtes un professionnel ?{' '}
+                <button type="button" className="auth-switch-link" onClick={() => setActiveTab('b2b')}>
+                  Rejoignez l'Espace B2B
+                </button>
+              </div>
+              {SocialButtons()}
+            </form>
+          </div>
+        )}
+
+        {/* INSCRIPTION CLIENT (B2C) */}
+        {activeTab === 'register' && (
+          <div className="auth-single-wrap">
+            <form className="auth-form-card auth-form-card--wide" onSubmit={handleRegister} id="form-register">
+              <div className="auth-grid-2">
                 <div className="form-group">
                   <label className="form-label" htmlFor="first_name">Prénom *</label>
-                  <input className="form-input" id="first_name" value={registerForm.first_name} onChange={(e) => setRegisterForm({...registerForm, first_name: e.target.value})} required />
+                  <input className="form-input" id="first_name" value={registerForm.first_name} onChange={(e) => setRegisterForm({ ...registerForm, first_name: e.target.value })} placeholder="Votre prénom" required />
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="last_name">Nom *</label>
-                  <input className="form-input" id="last_name" value={registerForm.last_name} onChange={(e) => setRegisterForm({...registerForm, last_name: e.target.value})} required />
+                  <input className="form-input" id="last_name" value={registerForm.last_name} onChange={(e) => setRegisterForm({ ...registerForm, last_name: e.target.value })} placeholder="Votre nom" required />
                 </div>
               </div>
+
               <div className="form-group">
                 <label className="form-label" htmlFor="username">Nom d'utilisateur *</label>
-                <input className="form-input" id="username" value={registerForm.username} onChange={(e) => setRegisterForm({...registerForm, username: e.target.value})} required />
+                <input className="form-input" id="username" value={registerForm.username} onChange={(e) => setRegisterForm({ ...registerForm, username: e.target.value })} placeholder="Ex: amira_ben" required />
               </div>
-              <div className="checkout-grid-2">
+
+              <div className="auth-grid-2">
                 <div className="form-group">
                   <label className="form-label" htmlFor="email">Email *</label>
-                  <input className="form-input" type="email" id="email" value={registerForm.email} onChange={(e) => setRegisterForm({...registerForm, email: e.target.value})} required />
+                  <input className="form-input" type="email" id="email" value={registerForm.email} onChange={(e) => setRegisterForm({ ...registerForm, email: e.target.value })} placeholder="exemple@email.com" required />
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="phone">Téléphone *</label>
@@ -330,16 +406,9 @@ export default function AccountPage() {
                   />
                 </div>
               </div>
-              <div
-                style={{
-                  marginBottom: 16,
-                  padding: '12px 14px',
-                  borderRadius: 10,
-                  border: registerForm.is_djezzy_campus ? '1.5px solid #e30613' : '1px solid var(--color-gray-200)',
-                  background: registerForm.is_djezzy_campus ? 'rgba(227, 6, 19, 0.04)' : '#fafafa',
-                }}
-              >
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', fontWeight: 600, fontSize: '0.9rem' }}>
+
+              <div className={`auth-campus-card ${registerForm.is_djezzy_campus ? 'is-checked' : ''}`}>
+                <label className="auth-campus-label" htmlFor="is_djezzy_campus">
                   <input
                     type="checkbox"
                     id="is_djezzy_campus"
@@ -348,46 +417,30 @@ export default function AccountPage() {
                       setRegisterForm({ ...registerForm, is_djezzy_campus: e.target.checked })
                       if (!e.target.checked) setDjezzyCheck({ status: null, message: '' })
                     }}
-                    style={{ marginTop: 3 }}
                   />
-                  <span>
-                    Je suis inscrit(e) à <strong style={{ color: '#e30613' }}>STUDENT CAMPUCE</strong>{' '}
-                    <span style={{ fontWeight: 500, color: 'var(--color-gray-600)' }}>
-                      (-10% sur le total des produits, hors livraison, sur tous les modes de paiement)
-                    </span>
-                  </span>
+                  <div className="auth-campus-copy">
+                    <div className="auth-campus-head">
+                      <img src="/logos/logo-campuce.svg" alt="STUDENT CAMPUCE" className="auth-campus-logo" />
+                      <span className="auth-campus-badge">-10% produits</span>
+                    </div>
+                    <p>
+                      Je suis inscrit(e) à <strong>STUDENT CAMPUCE</strong> (-10% sur le total des produits, hors livraison, sur tous les modes de paiement).
+                    </p>
+                  </div>
                 </label>
+
                 {registerForm.is_djezzy_campus && (
-                  <div style={{ marginTop: 10, paddingLeft: 24 }}>
+                  <div className="auth-campus-actions">
                     <button
                       type="button"
+                      className="auth-campus-verify-btn"
                       onClick={handleCheckDjezzyPhone}
                       disabled={djezzyCheck.status === 'checking'}
-                      style={{
-                        padding: '6px 12px',
-                        fontSize: '0.8rem',
-                        fontWeight: 600,
-                        borderRadius: 6,
-                        border: '1px solid #e30613',
-                        background: '#fff',
-                        color: '#e30613',
-                        cursor: 'pointer',
-                      }}
                     >
                       {djezzyCheck.status === 'checking' ? 'Vérification...' : 'Vérifier mon numéro STUDENT CAMPUCE'}
                     </button>
                     {djezzyCheck.message && (
-                      <div
-                        style={{
-                          marginTop: 8,
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          fontSize: '0.82rem',
-                          fontWeight: 600,
-                          color: djezzyCheck.status === 'eligible' ? '#15803d' : '#b91c1c',
-                        }}
-                      >
+                      <div className={`auth-campus-status ${djezzyCheck.status === 'eligible' ? 'is-ok' : 'is-err'}`}>
                         {djezzyCheck.status === 'eligible' ? <CheckCircle size={15} /> : <AlertCircle size={15} />}
                         <span>{djezzyCheck.message}</span>
                       </div>
@@ -395,73 +448,159 @@ export default function AccountPage() {
                   </div>
                 )}
               </div>
-              <div className="checkout-grid-2">
+
+              <div className="auth-grid-2">
                 <div className="form-group">
                   <label className="form-label" htmlFor="password">Mot de passe *</label>
-                  <input className="form-input" type="password" id="password" value={registerForm.password} onChange={(e) => setRegisterForm({...registerForm, password: e.target.value})} required />
+                  <div className="auth-password-wrap">
+                    <input
+                      className="form-input"
+                      type={showRegPwd ? 'text' : 'password'}
+                      id="password"
+                      value={registerForm.password}
+                      onChange={(e) => setRegisterForm({ ...registerForm, password: e.target.value })}
+                      placeholder="Minimum 6 caractères"
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="auth-password-toggle"
+                      onClick={() => setShowRegPwd(v => !v)}
+                      aria-label="Afficher ou masquer le mot de passe"
+                    >
+                      {showRegPwd ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  </div>
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="password2">Confirmer *</label>
-                  <input className="form-input" type="password" id="password2" value={registerForm.password2} onChange={(e) => setRegisterForm({...registerForm, password2: e.target.value})} required />
+                  <input
+                    className="form-input"
+                    type={showRegPwd ? 'text' : 'password'}
+                    id="password2"
+                    value={registerForm.password2}
+                    onChange={(e) => setRegisterForm({ ...registerForm, password2: e.target.value })}
+                    placeholder="Confirmer le mot de passe"
+                    required
+                  />
                 </div>
               </div>
+
               <button type="submit" className="btn btn-black auth-submit" disabled={isLoading} id="btn-register">
                 {isLoading ? 'Inscription...' : "S'inscrire"}
               </button>
               {SocialButtons()}
             </form>
-        </div>
-      )}
+          </div>
+        )}
 
-      {/* INSCRIPTION B2B */}
-      {activeTab === 'b2b' && (
-        <div className="container auth-single-wrap">
-          <form className="auth-form-card" onSubmit={handleRegisterB2B} id="form-b2b">
-              <div className="form-group">
-                <label className="form-label" htmlFor="company_name">Nom de l'entreprise *</label>
-                <input className="form-input" id="company_name" value={b2bForm.company_name} onChange={(e) => setB2bForm({...b2bForm, company_name: e.target.value})} required />
+        {/* INSCRIPTION B2B */}
+        {activeTab === 'b2b' && (
+          <div className="auth-single-wrap">
+            <form className="auth-form-card auth-form-card--wide" onSubmit={handleRegisterB2B} id="form-b2b">
+              <div className="auth-b2b-perks">
+                <span>Tarifs grossistes</span>
+                <span>•</span>
+                <span>Boîte &amp; Carton</span>
+                <span>•</span>
+                <span>Validation rapide</span>
               </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="nrc">Registre de Commerce (RC)</label>
-                <input className="form-input" id="nrc" value={b2bForm.nrc} onChange={(e) => setB2bForm({...b2bForm, nrc: e.target.value})} />
+
+              <div className="auth-grid-2">
+                <div className="form-group">
+                  <label className="form-label" htmlFor="company_name">Nom de l'entreprise *</label>
+                  <input className="form-input" id="company_name" value={b2bForm.company_name} onChange={(e) => setB2bForm({ ...b2bForm, company_name: e.target.value })} placeholder="Ex: Parfumerie Élégance" required />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="nrc">Registre de Commerce (RC) *</label>
+                  <input className="form-input" id="nrc" value={b2bForm.nrc} onChange={(e) => setB2bForm({ ...b2bForm, nrc: e.target.value })} placeholder="N° RC" required />
+                </div>
               </div>
+
               <div className="form-group">
                 <label className="form-label" htmlFor="b2b_username">Nom d'utilisateur *</label>
-                <input className="form-input" id="b2b_username" value={b2bForm.username} onChange={(e) => setB2bForm({...b2bForm, username: e.target.value})} required />
+                <input className="form-input" id="b2b_username" value={b2bForm.username} onChange={(e) => setB2bForm({ ...b2bForm, username: e.target.value })} placeholder="Identifiant de connexion" required />
               </div>
-              <div className="checkout-grid-2">
+
+              <div className="auth-grid-2">
                 <div className="form-group">
-                  <label className="form-label" htmlFor="b2b_email">Email *</label>
-                  <input className="form-input" type="email" id="b2b_email" value={b2bForm.email} onChange={(e) => setB2bForm({...b2bForm, email: e.target.value})} required />
+                  <label className="form-label" htmlFor="b2b_email">Email professionnel *</label>
+                  <input className="form-input" type="email" id="b2b_email" value={b2bForm.email} onChange={(e) => setB2bForm({ ...b2bForm, email: e.target.value })} placeholder="contact@entreprise.dz" required />
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="b2b_phone">Téléphone *</label>
-                  <input className="form-input" id="b2b_phone" value={b2bForm.phone} onChange={(e) => setB2bForm({...b2bForm, phone: e.target.value})} required />
+                  <input className="form-input" id="b2b_phone" value={b2bForm.phone} onChange={(e) => setB2bForm({ ...b2bForm, phone: e.target.value })} placeholder="05XX XX XX XX" required />
                 </div>
               </div>
-              <div className="checkout-grid-2">
+
+              <div className="auth-grid-2">
                 <div className="form-group">
                   <label className="form-label" htmlFor="b2b_password">Mot de passe *</label>
-                  <input className="form-input" type="password" id="b2b_password" value={b2bForm.password} onChange={(e) => setB2bForm({...b2bForm, password: e.target.value})} required />
+                  <div className="auth-password-wrap">
+                    <input
+                      className="form-input"
+                      type={showB2bPwd ? 'text' : 'password'}
+                      id="b2b_password"
+                      value={b2bForm.password}
+                      onChange={(e) => setB2bForm({ ...b2bForm, password: e.target.value })}
+                      placeholder="Minimum 6 caractères"
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="auth-password-toggle"
+                      onClick={() => setShowB2bPwd(v => !v)}
+                      aria-label="Afficher ou masquer le mot de passe"
+                    >
+                      {showB2bPwd ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  </div>
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="b2b_password2">Confirmer *</label>
-                  <input className="form-input" type="password" id="b2b_password2" value={b2bForm.password2} onChange={(e) => setB2bForm({...b2bForm, password2: e.target.value})} required />
+                  <input
+                    className="form-input"
+                    type={showB2bPwd ? 'text' : 'password'}
+                    id="b2b_password2"
+                    value={b2bForm.password2}
+                    onChange={(e) => setB2bForm({ ...b2bForm, password2: e.target.value })}
+                    placeholder="Confirmer le mot de passe"
+                    required
+                  />
                 </div>
               </div>
+
               <div className="form-group">
                 <label className="form-label" htmlFor="b2b_nrc_file">Copie du Registre de Commerce (Image/PDF) *</label>
-                <input className="form-input" type="file" id="b2b_nrc_file" accept=".pdf,image/*" onChange={(e) => setB2bForm({...b2bForm, nrc_file: e.target.files[0]})} required style={{ padding: '9px 12px' }} />
+                <label className={`auth-file-drop ${b2bForm.nrc_file ? 'has-file' : ''}`} htmlFor="b2b_nrc_file">
+                  <Upload size={18} />
+                  <span>
+                    {b2bForm.nrc_file ? b2bForm.nrc_file.name : 'Téléverser votre Registre de Commerce (PDF, JPG, PNG)'}
+                  </span>
+                  <input
+                    type="file"
+                    id="b2b_nrc_file"
+                    accept=".pdf,image/*"
+                    onChange={(e) => setB2bForm({ ...b2bForm, nrc_file: e.target.files[0] })}
+                    required
+                    className="auth-file-input-hidden"
+                  />
+                </label>
               </div>
+
               <button type="submit" className="btn btn-black auth-submit" disabled={isLoading} id="btn-register-b2b">
                 {isLoading ? 'Envoi...' : "Demander un compte Pro"}
               </button>
-              <div style={{ textAlign: 'center', marginTop: 16, fontSize: '0.9rem' }}>
-                Vous avez déjà un compte Pro ? <span style={{ color: 'var(--color-primary)', cursor: 'pointer', fontWeight: 600 }} onClick={() => setActiveTab('login')}>Connectez-vous</span>
+              <div className="auth-switch-hint">
+                Vous avez déjà un compte Pro ?{' '}
+                <button type="button" className="auth-switch-link" onClick={() => setActiveTab('login')}>
+                  Connectez-vous
+                </button>
               </div>
             </form>
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </main>
   )
 }

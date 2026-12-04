@@ -213,7 +213,7 @@
   color: var(--color-black);
 }
 
-/* STUDENT CAMPUCE card inside Register */
+/* STUDENT CAMPUS card inside Register */
 .auth-campus-card {
   padding: 14px 16px;
   border-radius: 14px;
@@ -222,8 +222,8 @@
   transition: border-color 0.2s, background 0.2s;
 }
 .auth-campus-card.is-checked {
-  border-color: #e1251b;
-  background: rgba(225, 37, 27, 0.035);
+  border-color: #358987;
+  background: rgba(53, 137, 135, 0.05);
 }
 .auth-campus-label {
   display: flex;
@@ -235,7 +235,7 @@
   margin-top: 4px;
   width: 17px;
   height: 17px;
-  accent-color: #e1251b;
+  accent-color: #358987;
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -260,7 +260,7 @@
   display: inline-block;
   padding: 2px 9px;
   border-radius: 999px;
-  background: #e1251b;
+  background: #358987;
   color: #fff;
   font-size: 0.7rem;
   font-weight: 700;
@@ -271,6 +271,10 @@
   line-height: 1.45;
   margin: 0;
 }
+.auth-campus-brand {
+  color: #358987;
+  font-weight: 700;
+}
 .auth-campus-actions {
   margin-top: 12px;
   padding-left: 29px;
@@ -278,16 +282,16 @@
 .auth-campus-verify-btn {
   padding: 7px 14px;
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 700;
   border-radius: 8px;
-  border: 1px solid #e1251b;
+  border: 1px solid #358987;
   background: #fff;
-  color: #e1251b;
+  color: #358987;
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
 }
 .auth-campus-verify-btn:hover:not(:disabled) {
-  background: #e1251b;
+  background: #358987;
   color: #fff;
 }
 .auth-campus-status {
@@ -534,9 +538,9 @@
   display: inline-flex;
   align-items: center;
   margin-top: 10px;
-  padding: 4px 11px;
+  padding: 4px 12px;
   border-radius: 999px;
-  background: #e30613;
+  background: #358987;
   color: #fff;
   font-size: 0.72rem;
   font-weight: 700;
@@ -640,18 +644,18 @@
   padding: 8px 14px;
   border-radius: 10px;
   background: #ffffff;
-  border: 1px solid rgba(227, 6, 19, 0.22);
-  color: #b91c1c;
+  border: 1px solid rgba(53, 137, 135, 0.35);
+  color: #256462;
   font-weight: 500;
-  box-shadow: 0 2px 8px rgba(227, 6, 19, 0.06);
+  box-shadow: 0 2px 8px rgba(53, 137, 135, 0.08);
 }
 .account-campus-notice--active svg {
-  color: #e30613;
+  color: #358987;
   flex-shrink: 0;
 }
 .account-campus-notice__link {
-  color: #e30613;
-  font-weight: 600;
+  color: #358987;
+  font-weight: 700;
   text-decoration: underline;
 }
 

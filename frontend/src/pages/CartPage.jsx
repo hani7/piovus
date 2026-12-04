@@ -134,10 +134,10 @@ export default function CartPage() {
 
           <div style={{ marginTop: 16, marginBottom: 16 }}>
             {isDjezzyCampus ? (
-              <div style={{ background: 'rgba(227, 6, 19, 0.06)', border: '1px solid rgba(227, 6, 19, 0.25)', padding: 12, borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ background: 'rgba(53, 137, 135, 0.08)', border: '1px solid rgba(53, 137, 135, 0.35)', padding: 12, borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <span style={{ fontWeight: 700, color: '#e30613', fontSize: '0.9rem' }}>STUDENT CAMPUCE (-10%)</span>
-                  <div style={{ fontSize: '0.82rem', color: '#b91c1c' }}>
+                  <span style={{ fontWeight: 700, color: '#358987', fontSize: '0.9rem' }}>STUDENT CAMPUS (-10%)</span>
+                  <div style={{ fontSize: '0.82rem', color: '#256462', fontWeight: 600 }}>
                     -{djezzyDiscount.toLocaleString('fr-DZ')} DA sur vos produits (hors livraison)
                   </div>
                 </div>

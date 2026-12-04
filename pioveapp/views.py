@@ -499,7 +499,7 @@ class DjezzyCampusCheckView(APIView):
     throttle_scope = 'auth'
 
     def post(self, request):
-        from .djezzy_service import check_profile, DjezzyConfigError, DjezzyError
+        from .djezzy_service import check_profile, get_discount_percent, DjezzyConfigError, DjezzyError
         phone = (request.data.get('phone') or '').strip()
         if not phone:
             return Response({'error': 'Numéro de téléphone requis.'}, status=status.HTTP_400_BAD_REQUEST)
@@ -513,7 +513,7 @@ class DjezzyCampusCheckView(APIView):
         already_registered = UserProfile.objects.filter(
             djezzy_msisdn=res['msisdn'], is_djezzy_campus=True
         ).exists()
-        discount_pct = float(getattr(settings, 'DJEZZY_DISCOUNT_PERCENT', '10') or '10')
+        discount_pct = float(get_discount_percent())
         return Response({
             'msisdn': res['msisdn'],
             'eligible': res['eligible'],
@@ -782,7 +782,8 @@ class OrderViewSet(viewsets.ModelViewSet):
         discount_amount = Decimal('0')
 
         if is_djezzy_campus:
-            discount_pct = Decimal(str(getattr(settings, 'DJEZZY_DISCOUNT_PERCENT', '10') or '10'))
+            from .djezzy_service import get_discount_percent
+            discount_pct = get_discount_percent()
             djezzy_campus_discount = (products_subtotal * discount_pct / Decimal('100')).quantize(Decimal('0.01'))
             discount_amount = min(products_subtotal, djezzy_campus_discount)
         elif coupon:
@@ -2552,6 +2553,7 @@ class SiteSettingsView(APIView):
             'new_account_discount_percent': float(getattr(settings, 'new_account_discount_percent', 0)),
             'meta_pixel_id': getattr(settings, 'meta_pixel_id', '') or '',
             'tiktok_pixel_id': getattr(settings, 'tiktok_pixel_id', '') or '',
+            'djezzy_discount_percent': float(getattr(settings, 'djezzy_discount_percent', 10) or 10),
         })
 
 class AdminSiteSettingsView(APIView):
@@ -2568,6 +2570,17 @@ class AdminSiteSettingsView(APIView):
             'new_account_discount_percent': float(getattr(settings, 'new_account_discount_percent', 0)),
             'meta_pixel_id': getattr(settings, 'meta_pixel_id', '') or '',
             'tiktok_pixel_id': getattr(settings, 'tiktok_pixel_id', '') or '',
+            'djezzy_mock_mode': getattr(settings, 'djezzy_mock_mode', True),
+            'djezzy_mock_eligible_numbers': getattr(settings, 'djezzy_mock_eligible_numbers', '') or '',
+            'djezzy_env': getattr(settings, 'djezzy_env', 'uat') or 'uat',
+            'djezzy_base_url': getattr(settings, 'djezzy_base_url', '') or '',
+            'djezzy_client_id': getattr(settings, 'djezzy_client_id', '') or '',
+            'djezzy_has_client_secret': bool(getattr(settings, 'djezzy_client_secret', '')),
+            'djezzy_username': getattr(settings, 'djezzy_username', '') or '',
+            'djezzy_has_password': bool(getattr(settings, 'djezzy_password', '')),
+            'djezzy_program_name': getattr(settings, 'djezzy_program_name', 'Piove') or 'Piove',
+            'djezzy_discount_percent': float(getattr(settings, 'djezzy_discount_percent', 10) or 10),
+            'djezzy_verify_ssl': getattr(settings, 'djezzy_verify_ssl', True),
         })
 
     def post(self, request):
@@ -2619,11 +2632,43 @@ class AdminSiteSettingsView(APIView):
             settings.tiktok_pixel_id = tiktok_id.strip()
             changed = True
 
+        for bool_field in ('djezzy_mock_mode', 'djezzy_verify_ssl'):
+            if bool_field in request.data and request.data[bool_field] is not None:
+                setattr(settings, bool_field, bool(request.data[bool_field]))
+                changed = True
+
+        for str_field in (
+            'djezzy_mock_eligible_numbers', 'djezzy_env', 'djezzy_base_url',
+            'djezzy_client_id', 'djezzy_username', 'djezzy_program_name',
+        ):
+            if str_field in request.data and request.data[str_field] is not None:
+                setattr(settings, str_field, str(request.data[str_field]).strip())
+                changed = True
+
+        for secret_field in ('djezzy_client_secret', 'djezzy_password'):
+            if request.data.get(secret_field):
+                setattr(settings, secret_field, str(request.data[secret_field]).strip())
+                changed = True
+
+        djezzy_pct = request.data.get('djezzy_discount_percent')
+        if djezzy_pct is not None and djezzy_pct != '':
+            settings.djezzy_discount_percent = djezzy_pct
+            changed = True
+
         if changed:
             settings.save()
             return Response({'message': 'Param├¿tres mis ├á jour.'})
 
         return Response({'error': 'Requ├¬te invalide.'}, status=400)
+
+
+class AdminDjezzyTestView(APIView):
+    permission_classes = [IsAdminUser]
+
+    def post(self, request):
+        from .djezzy_service import test_djezzy_connection
+        test_phone = (request.data.get('phone') or '').strip()
+        return Response(test_djezzy_connection(test_phone))
 
 
 class AdminB2BRequestViewSet(viewsets.ReadOnlyModelViewSet):

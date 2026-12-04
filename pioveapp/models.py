@@ -30,6 +30,26 @@ class SiteSettings(models.Model):
         max_length=50, blank=True, default='',
         help_text="ID du pixel TikTok — ex: C1234567890"
     )
+    # Djezzy Campus Partner API
+    djezzy_mock_mode = models.BooleanField(
+        default=True,
+        help_text="Mode test Djezzy Campus (valide les numéros de test sans appeler l'API Djezzy)"
+    )
+    djezzy_mock_eligible_numbers = models.CharField(
+        max_length=500, blank=True, default='0784617942,0780226568',
+        help_text="Numéros éligibles en mode test, séparés par des virgules"
+    )
+    djezzy_env = models.CharField(
+        max_length=20, choices=[('uat', 'UAT'), ('production', 'Production')], default='uat'
+    )
+    djezzy_base_url = models.CharField(max_length=255, blank=True, default='')
+    djezzy_client_id = models.CharField(max_length=255, blank=True, default='')
+    djezzy_client_secret = models.CharField(max_length=255, blank=True, default='')
+    djezzy_username = models.CharField(max_length=255, blank=True, default='')
+    djezzy_password = models.CharField(max_length=255, blank=True, default='')
+    djezzy_program_name = models.CharField(max_length=100, blank=True, default='Piove')
+    djezzy_discount_percent = models.DecimalField(max_digits=5, decimal_places=2, default=10)
+    djezzy_verify_ssl = models.BooleanField(default=True)
 
     def save(self, *args, **kwargs):
         self.pk = 1
@@ -455,7 +475,8 @@ class Order(models.Model):
         update_fields = ['total']
         if self.djezzy_campus_discount and self.djezzy_campus_discount > 0:
             other_discount = max(Decimal('0'), (self.discount_amount or Decimal('0')) - self.djezzy_campus_discount)
-            pct = Decimal(str(getattr(settings, 'DJEZZY_DISCOUNT_PERCENT', '10') or '10'))
+            site_cfg = SiteSettings.load()
+            pct = Decimal(str(site_cfg.djezzy_discount_percent or getattr(settings, 'DJEZZY_DISCOUNT_PERCENT', '10') or '10'))
             self.djezzy_campus_discount = (subtotal * pct / Decimal('100')).quantize(Decimal('0.01'))
             self.discount_amount = min(subtotal, other_discount + self.djezzy_campus_discount)
             update_fields.extend(['djezzy_campus_discount', 'discount_amount'])

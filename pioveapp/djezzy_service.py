@@ -30,24 +30,55 @@ class DjezzyConfigError(DjezzyError):
     pass
 
 
+def _load_site_settings():
+    try:
+        from .models import SiteSettings
+        return SiteSettings.load()
+    except Exception:
+        return None
+
+
 def _cfg() -> dict:
-    """Read Djezzy API configuration dynamically from Django settings."""
-    env = getattr(settings, 'DJEZZY_ENV', 'uat') or 'uat'
+    """Read Djezzy API configuration dynamically from SiteSettings with env/settings fallback."""
+    site = _load_site_settings()
+    env = (site.djezzy_env if site else None) or getattr(settings, 'DJEZZY_ENV', 'uat') or 'uat'
     default_base = 'https://apim.djezzy.dz/uat/' if env == 'uat' else 'https://apim.djezzy.dz/'
-    base_url = (getattr(settings, 'DJEZZY_BASE_URL', '') or default_base).rstrip('/') + '/'
+    raw_base = (site.djezzy_base_url if site and site.djezzy_base_url else '') or getattr(settings, 'DJEZZY_BASE_URL', '') or default_base
+    base_url = raw_base.rstrip('/') + '/'
+
+    client_id = (site.djezzy_client_id if site and site.djezzy_client_id else '') or getattr(settings, 'DJEZZY_CLIENT_ID', '') or ''
+    client_secret = (site.djezzy_client_secret if site and site.djezzy_client_secret else '') or getattr(settings, 'DJEZZY_CLIENT_SECRET', '') or ''
+    username = (site.djezzy_username if site and site.djezzy_username else '') or getattr(settings, 'DJEZZY_USERNAME', '') or ''
+    password = (site.djezzy_password if site and site.djezzy_password else '') or getattr(settings, 'DJEZZY_PASSWORD', '') or ''
+    program_name = (site.djezzy_program_name if site and site.djezzy_program_name else '') or getattr(settings, 'DJEZZY_PROGRAM_NAME', 'Piove') or 'Piove'
+    verify_ssl = site.djezzy_verify_ssl if site is not None else bool(getattr(settings, 'DJEZZY_VERIFY_SSL', True))
+    mock_mode = site.djezzy_mock_mode if site is not None else bool(getattr(settings, 'DJEZZY_MOCK_MODE', False))
+    mock_eligible_numbers = (
+        site.djezzy_mock_eligible_numbers
+        if site is not None and site.djezzy_mock_eligible_numbers
+        else (getattr(settings, 'DJEZZY_MOCK_ELIGIBLE_NUMBERS', '') or '')
+    )
+
     return {
         'env': env,
         'base_url': base_url,
-        'client_id': getattr(settings, 'DJEZZY_CLIENT_ID', '') or '',
-        'client_secret': getattr(settings, 'DJEZZY_CLIENT_SECRET', '') or '',
-        'username': getattr(settings, 'DJEZZY_USERNAME', '') or '',
-        'password': getattr(settings, 'DJEZZY_PASSWORD', '') or '',
+        'client_id': client_id,
+        'client_secret': client_secret,
+        'username': username,
+        'password': password,
         'scope': getattr(settings, 'DJEZZY_SCOPE', '') or '',
-        'program_name': getattr(settings, 'DJEZZY_PROGRAM_NAME', 'Piove') or 'Piove',
-        'verify_ssl': bool(getattr(settings, 'DJEZZY_VERIFY_SSL', True)),
-        'mock_mode': bool(getattr(settings, 'DJEZZY_MOCK_MODE', False)),
-        'mock_eligible_numbers': getattr(settings, 'DJEZZY_MOCK_ELIGIBLE_NUMBERS', '') or '',
+        'program_name': program_name,
+        'verify_ssl': bool(verify_ssl),
+        'mock_mode': bool(mock_mode),
+        'mock_eligible_numbers': mock_eligible_numbers,
     }
+
+
+def get_discount_percent():
+    from decimal import Decimal
+    site = _load_site_settings()
+    val = site.djezzy_discount_percent if site and site.djezzy_discount_percent is not None else getattr(settings, 'DJEZZY_DISCOUNT_PERCENT', '10')
+    return Decimal(str(val or '10'))
 
 
 def normalize_msisdn(phone: str) -> str:
@@ -296,3 +327,42 @@ def _safe_json(resp) -> dict:
         return resp.json()
     except ValueError:
         return {'text': resp.text}
+
+
+def test_djezzy_connection(test_phone: str = '') -> dict:
+    """Diagnostic helper for Admin Settings: checks outbound IP, mock mode, and live OAuth2 + check-profile."""
+    cfg = _cfg()
+    outbound_ip = 'unknown'
+    try:
+        outbound_ip = requests.get('https://api.ipify.org', timeout=5).text.strip()
+    except Exception:
+        pass
+
+    result = {
+        'env': cfg['env'],
+        'base_url': cfg['base_url'],
+        'mock_mode': cfg['mock_mode'],
+        'outbound_ip': outbound_ip,
+        'credentials_configured': bool(cfg['client_id'] and cfg['client_secret'] and cfg['username'] and cfg['password']),
+    }
+
+    if cfg['mock_mode']:
+        result['success'] = True
+        result['message'] = f"Mode test actif (numéros éligibles : {cfg['mock_eligible_numbers'] or 'tous les 07...'})."
+        if test_phone:
+            result['check_profile'] = check_profile(test_phone)
+        return result
+
+    try:
+        get_access_token(force_refresh=True)
+        result['oauth_ok'] = True
+        if test_phone:
+            result['check_profile'] = check_profile(test_phone)
+        result['success'] = True
+        result['message'] = 'Connexion OAuth2 Djezzy réussie.'
+    except DjezzyError as exc:
+        result['success'] = False
+        result['oauth_ok'] = False
+        result['message'] = str(exc)
+
+    return result

@@ -1,16 +1,32 @@
-﻿import { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import adminClient from '../../api/adminClient'
 
 export default function AdminSettings() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState(false)
+  const [djezzyTestPhone, setDjezzyTestPhone] = useState('0784617942')
+  const [djezzyTestResult, setDjezzyTestResult] = useState(null)
+  const [djezzyTesting, setDjezzyTesting] = useState(false)
   const [form, setForm] = useState({
     free_shipping_threshold: 0,
     new_account_discount_enabled: false,
     new_account_discount_percent: 10,
     meta_pixel_id: '',
     tiktok_pixel_id: '',
+    djezzy_mock_mode: true,
+    djezzy_mock_eligible_numbers: '0784617942,0780226568',
+    djezzy_env: 'uat',
+    djezzy_base_url: '',
+    djezzy_client_id: '',
+    djezzy_client_secret: '',
+    djezzy_username: '',
+    djezzy_password: '',
+    djezzy_program_name: 'Piove',
+    djezzy_discount_percent: 10,
+    djezzy_verify_ssl: true,
+    djezzy_has_client_secret: false,
+    djezzy_has_password: false,
   })
 
   useEffect(() => {
@@ -22,6 +38,19 @@ export default function AdminSettings() {
           new_account_discount_percent: res.data.new_account_discount_percent ?? 10,
           meta_pixel_id: res.data.meta_pixel_id ?? '',
           tiktok_pixel_id: res.data.tiktok_pixel_id ?? '',
+          djezzy_mock_mode: res.data.djezzy_mock_mode ?? true,
+          djezzy_mock_eligible_numbers: res.data.djezzy_mock_eligible_numbers ?? '0784617942,0780226568',
+          djezzy_env: res.data.djezzy_env ?? 'uat',
+          djezzy_base_url: res.data.djezzy_base_url ?? '',
+          djezzy_client_id: res.data.djezzy_client_id ?? '',
+          djezzy_client_secret: '',
+          djezzy_username: res.data.djezzy_username ?? '',
+          djezzy_password: '',
+          djezzy_program_name: res.data.djezzy_program_name ?? 'Piove',
+          djezzy_discount_percent: res.data.djezzy_discount_percent ?? 10,
+          djezzy_verify_ssl: res.data.djezzy_verify_ssl ?? true,
+          djezzy_has_client_secret: Boolean(res.data.djezzy_has_client_secret),
+          djezzy_has_password: Boolean(res.data.djezzy_has_password),
         })
       })
       .catch(console.error)
@@ -32,13 +61,38 @@ export default function AdminSettings() {
     setSaving(true)
     setSuccess(false)
     try {
-      await adminClient.post('/admin/settings/', form)
+      const payload = { ...form }
+      delete payload.djezzy_has_client_secret
+      delete payload.djezzy_has_password
+      if (!payload.djezzy_client_secret) delete payload.djezzy_client_secret
+      if (!payload.djezzy_password) delete payload.djezzy_password
+      await adminClient.post('/admin/settings/', payload)
+      setForm(f => ({
+        ...f,
+        djezzy_has_client_secret: f.djezzy_has_client_secret || Boolean(f.djezzy_client_secret),
+        djezzy_has_password: f.djezzy_has_password || Boolean(f.djezzy_password),
+        djezzy_client_secret: '',
+        djezzy_password: '',
+      }))
       setSuccess(true)
       setTimeout(() => setSuccess(false), 3000)
     } catch (err) {
       alert('Erreur lors de la sauvegarde.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleTestDjezzy = async () => {
+    setDjezzyTesting(true)
+    setDjezzyTestResult(null)
+    try {
+      const res = await adminClient.post('/admin/djezzy/test/', { phone: djezzyTestPhone })
+      setDjezzyTestResult(res.data)
+    } catch (err) {
+      setDjezzyTestResult({ success: false, message: err?.response?.data?.error || 'Erreur lors du test.' })
+    } finally {
+      setDjezzyTesting(false)
     }
   }
 
@@ -197,6 +251,163 @@ export default function AdminSettings() {
               </p>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Djezzy Campus Partner API */}
+      <div className="admin-card" style={{ marginBottom: 24 }}>
+        <div className="admin-card-header">
+          <h2 style={{ fontSize: '1rem', fontWeight: 700 }}>🎓 Djezzy Campus (-10% Produits)</h2>
+        </div>
+        <div style={{ padding: '20px 24px' }}>
+          <p style={{ fontSize: '0.88rem', color: 'var(--admin-text-muted)', marginBottom: 16 }}>
+            Configurez le mode test ou les identifiants OAuth2 Djezzy (UAT / Production). Les identifiants peuvent aussi être définis dans <code>.env</code>.
+          </p>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 18 }}>
+            <div className="toggle-wrap">
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  checked={form.djezzy_mock_mode}
+                  onChange={e => setForm(f => ({ ...f, djezzy_mock_mode: e.target.checked }))}
+                />
+                <span className="toggle-slider" />
+              </label>
+            </div>
+            <span style={{ fontWeight: 600, color: form.djezzy_mock_mode ? '#b45309' : 'var(--admin-success)' }}>
+              {form.djezzy_mock_mode ? '🧪 Mode Test actif (sans appel API Djezzy)' : '🌐 Mode API Djezzy réel actif'}
+            </span>
+          </div>
+
+          {form.djezzy_mock_mode ? (
+            <div className="form-group" style={{ marginBottom: 18 }}>
+              <label className="form-label">Numéros éligibles en mode test (séparés par virgule)</label>
+              <input
+                type="text"
+                className="form-input"
+                value={form.djezzy_mock_eligible_numbers}
+                onChange={e => setForm(f => ({ ...f, djezzy_mock_eligible_numbers: e.target.value }))}
+                placeholder="0784617942,0780226568"
+              />
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 18 }}>
+              <div className="form-group">
+                <label className="form-label">Environnement</label>
+                <select
+                  className="form-input"
+                  value={form.djezzy_env}
+                  onChange={e => setForm(f => ({ ...f, djezzy_env: e.target.value }))}
+                >
+                  <option value="uat">UAT (https://apim.djezzy.dz/uat/)</option>
+                  <option value="production">Production (https://apim.djezzy.dz/)</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Base URI personnalisée (optionnel)</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={form.djezzy_base_url}
+                  onChange={e => setForm(f => ({ ...f, djezzy_base_url: e.target.value }))}
+                  placeholder="Laisser vide pour défaut UAT/Prod"
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Client ID (Consumer Key)</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={form.djezzy_client_id}
+                  onChange={e => setForm(f => ({ ...f, djezzy_client_id: e.target.value }))}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">
+                  Client Secret {form.djezzy_has_client_secret ? '(configuré ✓)' : ''}
+                </label>
+                <input
+                  type="password"
+                  className="form-input"
+                  value={form.djezzy_client_secret}
+                  onChange={e => setForm(f => ({ ...f, djezzy_client_secret: e.target.value }))}
+                  placeholder={form.djezzy_has_client_secret ? 'Laisser vide pour conserver' : 'Entrer client_secret'}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Username (reçu par SMS)</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={form.djezzy_username}
+                  onChange={e => setForm(f => ({ ...f, djezzy_username: e.target.value }))}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">
+                  Password {form.djezzy_has_password ? '(configuré ✓)' : ''}
+                </label>
+                <input
+                  type="password"
+                  className="form-input"
+                  value={form.djezzy_password}
+                  onChange={e => setForm(f => ({ ...f, djezzy_password: e.target.value }))}
+                  placeholder={form.djezzy_has_password ? 'Laisser vide pour conserver' : 'Entrer password'}
+                />
+              </div>
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 16 }}>
+            <div className="form-group">
+              <label className="form-label">Program Name (Subscription API)</label>
+              <input
+                type="text"
+                className="form-input"
+                value={form.djezzy_program_name}
+                onChange={e => setForm(f => ({ ...f, djezzy_program_name: e.target.value }))}
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Réduction produits (%)</label>
+              <input
+                type="number"
+                min="1"
+                max="100"
+                className="form-input"
+                value={form.djezzy_discount_percent}
+                onChange={e => setForm(f => ({ ...f, djezzy_discount_percent: e.target.value }))}
+              />
+            </div>
+          </div>
+
+          <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <input
+              type="text"
+              className="form-input"
+              style={{ maxWidth: 200 }}
+              value={djezzyTestPhone}
+              onChange={e => setDjezzyTestPhone(e.target.value)}
+              placeholder="0784617942"
+            />
+            <button type="button" className="btn btn-outline" onClick={handleTestDjezzy} disabled={djezzyTesting}>
+              {djezzyTesting ? 'Test en cours...' : 'Tester la connexion / numéro'}
+            </button>
+          </div>
+          {djezzyTestResult && (
+            <div style={{
+              marginTop: 10, padding: '10px 12px', borderRadius: 8, fontSize: '0.82rem',
+              background: djezzyTestResult.success ? '#f0fdf4' : '#fef2f2',
+              color: djezzyTestResult.success ? '#166534' : '#991b1b',
+            }}>
+              <div><strong>{djezzyTestResult.message}</strong></div>
+              <div>IP sortante serveur : <code>{djezzyTestResult.outbound_ip}</code> | Env : {djezzyTestResult.env}</div>
+              {djezzyTestResult.check_profile && (
+                <div>Check-profile ({djezzyTestResult.check_profile.msisdn}) : {djezzyTestResult.check_profile.eligible ? 'Éligible ✅' : 'Non éligible ❌'}</div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

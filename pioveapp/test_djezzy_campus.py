@@ -20,6 +20,7 @@ from .models import (
     DeliveryRate,
     Order,
     Product,
+    SiteSettings,
     UserProfile,
 )
 
@@ -52,6 +53,17 @@ def _mock_response(status_code=200, json_data=None, text=''):
 class DjezzyServiceTests(APITestCase):
     def setUp(self):
         cache.clear()
+        site = SiteSettings.load()
+        site.djezzy_mock_mode = False
+        site.djezzy_mock_eligible_numbers = ''
+        site.djezzy_env = 'uat'
+        site.djezzy_base_url = 'https://apim.djezzy.dz/uat/'
+        site.djezzy_client_id = 'cid'
+        site.djezzy_client_secret = 'csec'
+        site.djezzy_username = 'duser'
+        site.djezzy_password = 'dpass'
+        site.djezzy_program_name = 'Piove'
+        site.save()
 
     def test_normalize_msisdn_variants(self):
         self.assertEqual(normalize_msisdn('0770123456'), '213770123456')
@@ -62,6 +74,12 @@ class DjezzyServiceTests(APITestCase):
 
     @override_settings(DJEZZY_CLIENT_ID='', DJEZZY_CLIENT_SECRET='', DJEZZY_USERNAME='', DJEZZY_PASSWORD='')
     def test_missing_credentials_raises_config_error(self):
+        site = SiteSettings.load()
+        site.djezzy_client_id = ''
+        site.djezzy_client_secret = ''
+        site.djezzy_username = ''
+        site.djezzy_password = ''
+        site.save()
         with self.assertRaises(DjezzyConfigError):
             check_profile('0770123456')
 
@@ -103,8 +121,11 @@ class DjezzyServiceTests(APITestCase):
         self.assertEqual(sub_call[1]['json']['program-name'], 'Piove')
         self.assertEqual(sub_call[1]['json']['first-name'], 'Sara')
 
-    @override_settings(DJEZZY_MOCK_MODE=True, DJEZZY_MOCK_ELIGIBLE_NUMBERS='0784617942,0780226568')
     def test_mock_mode_respects_eligible_whitelist(self):
+        site = SiteSettings.load()
+        site.djezzy_mock_mode = True
+        site.djezzy_mock_eligible_numbers = '0784617942,0780226568'
+        site.save()
         self.assertTrue(check_profile('0784617942')['eligible'])
         self.assertTrue(check_profile('0780 22 65 68')['eligible'])
         self.assertFalse(check_profile('0770000000')['eligible'])
@@ -119,6 +140,11 @@ class DjezzyServiceTests(APITestCase):
 class DjezzyCampusIntegrationTests(APITestCase):
     def setUp(self):
         cache.clear()
+        site = SiteSettings.load()
+        site.djezzy_mock_mode = True
+        site.djezzy_mock_eligible_numbers = ''
+        site.djezzy_discount_percent = Decimal('10')
+        site.save()
         self.product = Product.objects.create(name='Serum Eclat', price=Decimal('2000.00'), stock=50)
         self.company = DeliveryCompany.objects.create(name='Yalidine', is_active=True)
         self.rate = DeliveryRate.objects.create(

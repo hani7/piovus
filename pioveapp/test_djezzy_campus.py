@@ -103,10 +103,17 @@ class DjezzyServiceTests(APITestCase):
         self.assertEqual(sub_call[1]['json']['program-name'], 'Piove')
         self.assertEqual(sub_call[1]['json']['first-name'], 'Sara')
 
+    @override_settings(DJEZZY_MOCK_MODE=True, DJEZZY_MOCK_ELIGIBLE_NUMBERS='0784617942,0780226568')
+    def test_mock_mode_respects_eligible_whitelist(self):
+        self.assertTrue(check_profile('0784617942')['eligible'])
+        self.assertTrue(check_profile('0780 22 65 68')['eligible'])
+        self.assertFalse(check_profile('0770000000')['eligible'])
+
 
 @override_settings(
     DJEZZY_DISCOUNT_PERCENT='10',
     DJEZZY_MOCK_MODE=True,
+    DJEZZY_MOCK_ELIGIBLE_NUMBERS='',
     EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
 )
 class DjezzyCampusIntegrationTests(APITestCase):

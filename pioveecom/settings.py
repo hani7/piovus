@@ -289,6 +289,7 @@ DJEZZY_PROGRAM_NAME     = os.environ.get('DJEZZY_PROGRAM_NAME', 'Piove')
 DJEZZY_DISCOUNT_PERCENT = os.environ.get('DJEZZY_DISCOUNT_PERCENT', '10')
 DJEZZY_VERIFY_SSL       = os.environ.get('DJEZZY_VERIFY_SSL', 'True').strip().lower() in ('true', '1', 'yes')
 DJEZZY_MOCK_MODE        = os.environ.get('DJEZZY_MOCK_MODE', 'False').strip().lower() in ('true', '1', 'yes')
+DJEZZY_MOCK_ELIGIBLE_NUMBERS = os.environ.get('DJEZZY_MOCK_ELIGIBLE_NUMBERS', '')
 
 
 

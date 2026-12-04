@@ -46,6 +46,7 @@ def _cfg() -> dict:
         'program_name': getattr(settings, 'DJEZZY_PROGRAM_NAME', 'Piove') or 'Piove',
         'verify_ssl': bool(getattr(settings, 'DJEZZY_VERIFY_SSL', True)),
         'mock_mode': bool(getattr(settings, 'DJEZZY_MOCK_MODE', False)),
+        'mock_eligible_numbers': getattr(settings, 'DJEZZY_MOCK_ELIGIBLE_NUMBERS', '') or '',
     }
 
 
@@ -181,7 +182,17 @@ def check_profile(phone: str) -> dict:
     cfg = _cfg()
 
     if cfg['mock_mode']:
-        eligible = msisdn.startswith('2137')
+        raw_list = [x.strip() for x in cfg['mock_eligible_numbers'].split(',') if x.strip()]
+        if raw_list:
+            whitelisted = set()
+            for num in raw_list:
+                try:
+                    whitelisted.add(normalize_msisdn(num))
+                except DjezzyError:
+                    pass
+            eligible = msisdn in whitelisted
+        else:
+            eligible = msisdn.startswith('2137')
         logger.info('[Djezzy MOCK] check_profile(%s) -> eligible=%s', msisdn, eligible)
         return {'msisdn': msisdn, 'eligible': eligible, 'raw': {'is-illegible': eligible, 'mock': True}}
 

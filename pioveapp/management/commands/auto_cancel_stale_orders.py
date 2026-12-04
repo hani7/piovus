@@ -55,7 +55,6 @@ class Command(BaseCommand):
         qs = Order.objects.filter(
             status='pending',
             created_at__lt=cutoff,
-            mylerz_barcode='',      # pas d'expédition Mylerz
         )
 
         # Exclure les commandes soft-deleted si le champ existe

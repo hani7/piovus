@@ -1,0 +1,287 @@
+import json
+from decimal import Decimal
+from unittest.mock import Mock, patch
+
+from django.contrib.auth.models import User
+from django.core.cache import cache
+from django.test import override_settings
+from rest_framework.test import APITestCase
+
+from .djezzy_service import (
+    DjezzyConfigError,
+    check_profile,
+    normalize_msisdn,
+    subscribe_msisdn,
+)
+from .models import (
+    Coupon,
+    Customer,
+    DeliveryCompany,
+    DeliveryRate,
+    Order,
+    Product,
+    UserProfile,
+)
+
+
+def _mock_response(status_code=200, json_data=None, text=''):
+    resp = Mock()
+    resp.status_code = status_code
+    resp.text = text or (json.dumps(json_data) if json_data is not None else '')
+    resp.json.return_value = json_data if json_data is not None else {}
+    if status_code >= 400:
+        import requests
+        err = requests.exceptions.HTTPError(response=resp)
+        resp.raise_for_status.side_effect = err
+    else:
+        resp.raise_for_status.return_value = None
+    return resp
+
+
+@override_settings(
+    DJEZZY_ENV='uat',
+    DJEZZY_BASE_URL='https://apim.djezzy.dz/uat/',
+    DJEZZY_CLIENT_ID='cid',
+    DJEZZY_CLIENT_SECRET='csec',
+    DJEZZY_USERNAME='duser',
+    DJEZZY_PASSWORD='dpass',
+    DJEZZY_PROGRAM_NAME='Piove',
+    DJEZZY_DISCOUNT_PERCENT='10',
+    DJEZZY_MOCK_MODE=False,
+)
+class DjezzyServiceTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_normalize_msisdn_variants(self):
+        self.assertEqual(normalize_msisdn('0770123456'), '213770123456')
+        self.assertEqual(normalize_msisdn('+213 770 12 34 56'), '213770123456')
+        self.assertEqual(normalize_msisdn('213770123456'), '213770123456')
+        self.assertEqual(normalize_msisdn('00213770123456'), '213770123456')
+        self.assertEqual(normalize_msisdn('770123456'), '213770123456')
+
+    @override_settings(DJEZZY_CLIENT_ID='', DJEZZY_CLIENT_SECRET='', DJEZZY_USERNAME='', DJEZZY_PASSWORD='')
+    def test_missing_credentials_raises_config_error(self):
+        with self.assertRaises(DjezzyConfigError):
+            check_profile('0770123456')
+
+    @patch('pioveapp.djezzy_service.requests.get')
+    @patch('pioveapp.djezzy_service.requests.post')
+    def test_check_profile_handles_trailing_space_and_string_boolean(self, mock_post, mock_get):
+        mock_post.return_value = _mock_response(200, {
+            'access_token': 'tok-1',
+            'refresh_token': 'ref-1',
+            'expires_in': 3600,
+        })
+        mock_get.return_value = _mock_response(200, {'is-illegible ': 'true'})
+
+        res = check_profile('0770123456')
+        self.assertTrue(res['eligible'])
+        self.assertEqual(res['msisdn'], '213770123456')
+        mock_get.assert_called_once()
+        self.assertIn('/student-campuce/check-profile/213770123456', mock_get.call_args[0][0])
+
+    @patch('pioveapp.djezzy_service.requests.get')
+    @patch('pioveapp.djezzy_service.requests.post')
+    def test_check_profile_404_returns_ineligible(self, mock_post, mock_get):
+        mock_post.return_value = _mock_response(200, {'access_token': 'tok-1', 'expires_in': 3600})
+        mock_get.return_value = _mock_response(404, {'message': 'Not Found', 'is-illegible ': 'false'})
+
+        res = check_profile('0770123456')
+        self.assertFalse(res['eligible'])
+
+    @patch('pioveapp.djezzy_service.requests.post')
+    def test_subscribe_msisdn_sends_program_name(self, mock_post):
+        mock_post.side_effect = [
+            _mock_response(200, {'access_token': 'tok-1', 'expires_in': 3600}),
+            _mock_response(200, {'message': 'Subscription successfully done'}),
+        ]
+        res = subscribe_msisdn('0770123456', first_name='Sara', last_name='Ali', email='sara@example.com')
+        self.assertTrue(res['subscribed'])
+        sub_call = mock_post.call_args_list[1]
+        self.assertIn('/student-campuce/subscription/213770123456', sub_call[0][0])
+        self.assertEqual(sub_call[1]['json']['program-name'], 'Piove')
+        self.assertEqual(sub_call[1]['json']['first-name'], 'Sara')
+
+
+@override_settings(
+    DJEZZY_DISCOUNT_PERCENT='10',
+    DJEZZY_MOCK_MODE=True,
+    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+)
+class DjezzyCampusIntegrationTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.product = Product.objects.create(name='Serum Eclat', price=Decimal('2000.00'), stock=50)
+        self.company = DeliveryCompany.objects.create(name='Yalidine', is_active=True)
+        self.rate = DeliveryRate.objects.create(
+            company=self.company,
+            wilaya_name='Alger',
+            price_home=Decimal('500.00'),
+            price_desk=Decimal('300.00'),
+        )
+        email_templates = patch('pioveapp.views.render_to_string', return_value='Email body')
+        email_templates.start()
+        self.addCleanup(email_templates.stop)
+
+    def test_check_endpoint_and_register_with_eligible_phone(self):
+        check_res = self.client.post('/api/djezzy-campus/check/', {'phone': '0770123456'}, format='json')
+        self.assertEqual(check_res.status_code, 200)
+        self.assertTrue(check_res.data['eligible'])
+        self.assertEqual(check_res.data['msisdn'], '213770123456')
+
+        reg_res = self.client.post('/api/auth/register/', {
+            'username': 'djezzy_student',
+            'email': 'student@example.com',
+            'first_name': 'Amira',
+            'last_name': 'Benali',
+            'phone': '0770123456',
+            'password': 'password123',
+            'password2': 'password123',
+            'is_djezzy_campus': True,
+        }, format='json')
+        self.assertEqual(reg_res.status_code, 201, reg_res.data)
+        profile = reg_res.data['user']['profile']
+        self.assertTrue(profile['is_djezzy_campus'])
+        self.assertEqual(profile['djezzy_msisdn'], '213770123456')
+        self.assertTrue(profile['djezzy_subscribed'])
+
+        # Duplicate Djezzy Campus registration with same number is blocked
+        dup_res = self.client.post('/api/auth/register/', {
+            'username': 'djezzy_student_2',
+            'email': 'student2@example.com',
+            'phone': '+213770123456',
+            'password': 'password123',
+            'password2': 'password123',
+            'is_djezzy_campus': True,
+        }, format='json')
+        self.assertEqual(dup_res.status_code, 400)
+
+        # Login with phone number works
+        login_res = self.client.post('/api/auth/login/', {
+            'username': '0770123456',
+            'password': 'password123',
+        }, format='json')
+        self.assertEqual(login_res.status_code, 200, login_res.data)
+        self.assertIn('access', login_res.data)
+
+    def test_register_rejects_ineligible_phone_when_djezzy_checked(self):
+        reg_res = self.client.post('/api/auth/register/', {
+            'username': 'non_djezzy',
+            'email': 'nondjezzy@example.com',
+            'phone': '0550123456',
+            'password': 'password123',
+            'password2': 'password123',
+            'is_djezzy_campus': True,
+        }, format='json')
+        self.assertEqual(reg_res.status_code, 400)
+        self.assertFalse(User.objects.filter(username='non_djezzy').exists())
+
+    def test_existing_user_can_verify_djezzy_campus_and_b2b_cannot(self):
+        user = User.objects.create_user('retail_user', email='retail@example.com', password='password123')
+        UserProfile.objects.create(user=user, phone='0771112233')
+        self.client.force_authenticate(user)
+
+        res = self.client.post('/api/djezzy-campus/verify/', {'phone': '0771112233'}, format='json')
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertTrue(res.data['user']['profile']['is_djezzy_campus'])
+
+        b2b = User.objects.create_user('b2b_user', password='password123')
+        UserProfile.objects.create(user=b2b, phone='0772223344', is_b2b=True)
+        self.client.force_authenticate(b2b)
+        b2b_res = self.client.post('/api/djezzy-campus/verify/', {'phone': '0772223344'}, format='json')
+        self.assertEqual(b2b_res.status_code, 400)
+
+    def _create_campus_user(self):
+        user = User.objects.create_user('campus_buyer', email='buyer@example.com', password='password123')
+        UserProfile.objects.create(
+            user=user,
+            phone='0770998877',
+            is_djezzy_campus=True,
+            djezzy_msisdn='213770998877',
+            djezzy_subscribed=True,
+        )
+        return user
+
+    def _order_payload(self, payment_method='cash', **extra):
+        payload = {
+            'guest_name': 'Amira Benali',
+            'guest_phone': '0770998877',
+            'wilaya': 'Alger',
+            'city': 'Hydra',
+            'delivery_company_id': self.company.pk,
+            'delivery_type': 'home',
+            'payment_method': payment_method,
+            'items': [{'product_id': self.product.pk, 'quantity': 1}],
+        }
+        payload.update(extra)
+        return payload
+
+    def test_cash_order_gets_10_percent_on_products_only_not_delivery(self):
+        user = self._create_campus_user()
+        self.client.force_authenticate(user)
+
+        res = self.client.post('/api/orders/', self._order_payload('cash', discount_amount=9999), format='json')
+        self.assertEqual(res.status_code, 201, res.data)
+        order = Order.objects.get(pk=res.data['id'])
+        # Products: 2000 DA -> 10% = 200 DA. Delivery: 500 DA (no discount). Total = 1800 + 500 = 2300 DA.
+        self.assertEqual(order.djezzy_campus_discount, Decimal('200.00'))
+        self.assertEqual(order.discount_amount, Decimal('200.00'))
+        self.assertEqual(order.delivery_cost, Decimal('500.00'))
+        self.assertEqual(order.total, Decimal('2300.00'))
+
+    @patch('pioveapp.satim_service._satim_get')
+    @override_settings(SATIM_USER_NAME='u', SATIM_PASSWORD='p', SATIM_TERMINAL_ID='t')
+    def test_cib_order_charges_discounted_products_excluding_delivery(self, mock_satim_get):
+        mock_satim_get.return_value = _mock_response(200, {
+            'orderId': 'satim-123',
+            'formUrl': 'https://cib.satim.dz/pay/123',
+        })
+        user = self._create_campus_user()
+        self.client.force_authenticate(user)
+
+        res = self.client.post('/api/orders/', self._order_payload('cib'), format='json')
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(res.data['satim_payment_url'], 'https://cib.satim.dz/pay/123')
+        params = mock_satim_get.call_args[0][1]
+        # SATIM expects amount in centimes excluding delivery: (2000 - 200) * 100 = 180000
+        self.assertEqual(params['amount'], 180000)
+
+    @patch('pioveapp.yassir_service.proceed_wallet', return_value={'statusCode': 12, 'payUrl': 'https://yassir.dz/otp'})
+    @patch('pioveapp.yassir_service.create_payment_intent', return_value={'paymentId': 'pay-1', 'clientSecret': 'sec-1'})
+    @patch('pioveapp.yassir_service.register_customer', return_value={'id': 'cust-1'})
+    def test_yassir_order_charges_discounted_products_excluding_delivery(self, mock_reg, mock_intent, mock_proceed):
+        user = self._create_campus_user()
+        self.client.force_authenticate(user)
+
+        order_res = self.client.post('/api/orders/', self._order_payload('yassir'), format='json')
+        self.assertEqual(order_res.status_code, 201, order_res.data)
+        init_res = self.client.post('/api/yassir/initiate/', {'order_id': order_res.data['id']}, format='json')
+        self.assertEqual(init_res.status_code, 200, init_res.content)
+        mock_intent.assert_called_once()
+        self.assertEqual(mock_intent.call_args[1]['amount'], 1800.0)
+
+    def test_coupon_cannot_stack_with_djezzy_campus(self):
+        user = self._create_campus_user()
+        self.client.force_authenticate(user)
+        coupon = Coupon.objects.create(code='PROMO20', discount_type='percentage', discount_value=20, is_active=True)
+
+        apply_res = self.client.post('/api/apply-coupon/', {'code': 'PROMO20', 'cart_total': 2000}, format='json')
+        self.assertEqual(apply_res.status_code, 400)
+
+        order_res = self.client.post('/api/orders/', self._order_payload('cash', coupon_id=coupon.pk), format='json')
+        self.assertEqual(order_res.status_code, 400)
+
+    def test_recalculate_total_updates_djezzy_discount(self):
+        user = self._create_campus_user()
+        self.client.force_authenticate(user)
+        res = self.client.post('/api/orders/', self._order_payload('cash'), format='json')
+        order = Order.objects.get(pk=res.data['id'])
+        item = order.items.first()
+        item.quantity = 2  # 4000 DA subtotal -> 400 DA discount + 500 DA delivery = 4100 DA
+        item.save()
+        order.recalculate_total()
+        order.refresh_from_db()
+        self.assertEqual(order.djezzy_campus_discount, Decimal('400.00'))
+        self.assertEqual(order.discount_amount, Decimal('400.00'))
+        self.assertEqual(order.total, Decimal('4100.00'))

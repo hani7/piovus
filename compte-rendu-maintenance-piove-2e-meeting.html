@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compte-rendu de maintenance — Piové Cosmetics</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+    @page { size: A4; margin: 0; }
+    :root {
+      --ink: #171717; --muted: #6f6f6f; --line: #e8e5e1;
+      --paper: #fff; --soft: #f7f5f2; --accent: #cc0000;
+      --green: #237a57; --amber: #a56a13; --blue: #2a5e8a;
+    }
+    * { box-sizing: border-box; }
+    html { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    body { margin: 0; color: var(--ink); background: #eceae7; font-family: 'Poppins', Arial, Helvetica, sans-serif; font-size: 9pt; line-height: 1.35; }
+    .page { width: 210mm; height: 297mm; margin: 0; padding: 12mm 13mm 14mm; background: var(--paper); position: relative; overflow: hidden; }
+    .page::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2.5mm; background: var(--accent); }
+    .page > * { position: relative; z-index: 1; }
+    .page:first-child { background: radial-gradient(circle at 92% 84%, rgba(204,0,0,.24), transparent 28%), #151515; color: #fff; }
+    .page + .page { break-before: page; page-break-before: always; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; padding: 2mm 0 7mm; border-bottom: 1px solid var(--ink); }
+    .logo { width: 30mm; height: auto; }
+    .doc-meta { text-align: right; color: var(--muted); font-size: 7.5pt; line-height: 1.5; }
+    .doc-meta strong { display: inline-block; margin-bottom: 1mm; color: var(--ink); font-size: 8pt; letter-spacing: .04em; }
+    .eyebrow { margin: 8mm 0 2mm; color: var(--accent); font-size: 7pt; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
+    h1 { margin: 0; max-width: 145mm; font-size: 24pt; line-height: 1.05; letter-spacing: -.04em; font-weight: 700; }
+    h2 { margin: 7mm 0 3mm; padding-bottom: 1.5mm; border-bottom: 1px solid var(--ink); font-size: 13pt; letter-spacing: -.02em; font-weight: 600; }
+    h3 { margin: 0 0 1mm; font-size: 9pt; font-weight: 600; }
+    p { margin: 0 0 2.5mm; }
+    .lead { max-width: 140mm; margin-top: 4mm; color: #3e3e3e; font-size: 10pt; }
+    .hero-note { display: grid; grid-template-columns: 1fr; gap: 3mm; margin-top: 7mm; }
+    .metric { padding: 4mm 5mm; background: var(--ink); color: #fff; border-left: 3px solid var(--accent); }
+    .metric strong { display: block; font-size: 19pt; line-height: 1.1; }
+    .metric span { color: #d7d7d7; font-size: 8pt; }
+    .callout { margin: 4mm 0; padding: 3mm 4mm; border: 1px solid #ead2d2; border-left: 3px solid var(--accent); background: #fff8f8; }
+    .callout strong { color: var(--accent); }
+    .table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 2mm; font-size: 7pt; }
+    .table th { padding: 1.5mm 1.5mm; background: var(--ink); color: #fff; text-align: left; font-size: 6.5pt; letter-spacing: .08em; text-transform: uppercase; }
+    .table td { padding: 1.7mm 1.5mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .table tbody tr:nth-child(even) { background: #faf9f7; }
+    .table tbody tr:hover { background: #fff3f3; }
+    .table tr { break-inside: avoid; }
+    .num { width: 8mm; color: var(--muted); font-weight: 700; }
+    .priority { width: 19mm; white-space: nowrap; }
+    .status { width: 30mm; white-space: nowrap; }
+    .tag { display: inline-block; padding: .7mm 1.5mm; border-radius: 999px; font-size: 6.5pt; font-weight: 700; letter-spacing: .03em; }
+    .p1 { background: #fde7e9; color: #a82235; } .p2 { background: #fff0d6; color: #8a5708; } .p3 { background: #e8f0f7; color: #2a5e8a; }
+    .todo, .done, .review { background: #e2f2eb; color: var(--green); }
+    .section-intro { color: var(--muted); font-size: 8pt; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+    .card { padding: 3mm; background: var(--soft); border: 1px solid var(--line); border-top: 2px solid var(--ink); break-inside: avoid; }
+    .card ul { margin: 2mm 0 0; padding-left: 4mm; }
+    .card li { margin-bottom: 1mm; }
+    .checklist { list-style: none; margin: 0; padding: 0; }
+    .checklist li { position: relative; padding: 1.8mm 0 1.8mm 6mm; border-bottom: 1px solid var(--line); }
+    .checklist li::before { content: '□'; position: absolute; left: 0; color: var(--accent); font-size: 13pt; line-height: 1; }
+    .checklist li.done-item::before { content: '✓'; color: var(--green); font-weight: 700; }
+    .footer { position: absolute; bottom: 7mm; left: 13mm; right: 13mm; display: flex; justify-content: space-between; color: #888; font-size: 7pt; border-top: 1px solid var(--line); padding-top: 2mm; letter-spacing: .02em; }
+    .small { color: var(--muted); font-size: 7.5pt; }
+    .page:first-child .logo { filter: invert(1); }
+    .page:first-child header { border-color: rgba(255,255,255,.35); }
+    .page:first-child .doc-meta, .page:first-child .small { color: #bdbdbd; }
+    .page:first-child .doc-meta strong { color: #fff; }
+    .page:first-child .eyebrow { color: #ff5b5b; }
+    .page:first-child .lead { color: #d7d7d7; }
+    .page:first-child h2 { border-color: rgba(255,255,255,.45); }
+    .page:first-child .metric { background: var(--accent); border-left-color: #fff; }
+    .page:first-child .callout { border-color: rgba(204,0,0,.8); background: rgba(204,0,0,.12); color: #e8e8e8; }
+    .page:first-child .callout strong { color: #ff5b5b; }
+    .page:first-child .card { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.18); border-top-color: var(--accent); }
+    .page:first-child .card p { color: #d7d7d7; }
+    .page:first-child .checklist li { border-color: rgba(255,255,255,.18); }
+    .page:first-child .footer { color: #aaa; border-color: rgba(255,255,255,.25); }
+    .page > .footer { position: absolute; }
+    @media screen { .page { margin: 10mm auto; box-shadow: 0 2mm 8mm rgba(0,0,0,.12); } }
+    @media print { body { background: #fff; } }
+  </style>
+</head>
+<body>
+  <article class="page">
+    <header>
+      <img class="logo" src="frontend/public/logo.png" alt="Piové Cosmetics">
+      <div class="doc-meta">
+        <strong>COMPTE-RENDU DE MAINTENANCE</strong><br>
+        2ᵉ meeting — suivi produit &amp; design<br>
+        5 novembre 2026<br>
+        Version 2.1 · Confidentiel
+      </div>
+    </header>
+
+    <p class="eyebrow">Piové Cosmetics · feuille de route</p>
+    <h1>Transformer les remarques du meeting en actions livrables.</h1>
+    <p class="lead">Ce document formalise les demandes exprimées lors du deuxième meeting de maintenance, leur niveau de priorité et les éléments déjà ajustés cette semaine sur la boutique Piové Cosmetics.</p>
+
+    <div class="hero-note">
+      <div class="metric"><strong>20</strong><span>points de suivi recensés</span></div>
+    </div>
+
+    <div class="callout"><strong>Objet du document.</strong> Centraliser les demandes, éviter les pertes d’information entre les équipes et disposer d’un support de validation avant mise en production.</div>
+
+    <h2>Résumé exécutif</h2>
+    <div class="two-col">
+      <div class="card"><h3>Priorité immédiate</h3><p>Fiabiliser la disponibilité stock, les alertes, le parcours panier/checkout et les informations de commande. Ces sujets touchent directement la conversion et le service client.</p></div>
+      <div class="card"><h3>Priorité expérience</h3><p>Harmoniser les visuels, les bannières, le thème jour/nuit, les collections saisonnières et les composants d’interface afin de renforcer la cohérence de marque.</p></div>
+    </div>
+
+    <h2>Travaux ajustés cette semaine</h2>
+    <ul class="checklist">
+      <li class="done-item"><strong>Grille catégorie à 6 colonnes sur desktop.</strong> Les produits sont affichés en six colonnes sur les écrans larges, avec adaptation conservée sur mobile.</li>
+      <li class="done-item"><strong>Pagination catégorie alignée sur 24 produits.</strong> Les catégories de 20 à 24 produits restent sur une seule page, ce qui supprime la deuxième page inutile et l’espace vide associé.</li>
+    </ul>
+    <p class="small" style="margin-top:5mm">Référence technique : la grille de catégorie est portée par <em>CategoryPage.css</em> et sa pagination par <em>CategoryPage.jsx</em>.</p>
+
+    <div class="footer"><span>Piové Cosmetics · Maintenance</span><span>Page 1 / 4</span></div>
+  </article>
+
+  <article class="page">
+    <header><img class="logo" src="frontend/public/logo.png" alt="Piové Cosmetics"><div class="doc-meta"><strong>BACKLOG DU 2ᵉ MEETING</strong><br>Demandes fonctionnelles et design</div></header>
+    <p class="eyebrow">01 · Fonctionnel &amp; stock</p>
+    <h2 style="margin-top:0">Sécuriser la disponibilité et la vente</h2>
+    <p class="section-intro">Objectif : donner une information fiable au client et aux équipes, du stock jusqu’à la commande.</p>
+    <table class="table">
+      <thead><tr><th>#</th><th>Demande</th><th>Résultat attendu</th><th>Priorité</th><th>État</th></tr></thead>
+      <tbody>
+        <tr><td class="num">01</td><td><strong>Importer le fichier de disponibilité de stock</strong></td><td>Importer un fichier contrôlé et mettre à jour les disponibilités sans saisie produit par produit.</td><td class="priority"><span class="tag p1">P1</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">02</td><td><strong>Alerte de stock minimum</strong></td><td>Notifier l’équipe quand le stock atteint le seuil défini par produit.</td><td class="priority"><span class="tag p1">P1</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">03</td><td><strong>Filtre des produits en alerte stock</strong></td><td>Filtrer rapidement les produits sous le seuil pour prioriser le réassort.</td><td class="priority"><span class="tag p1">P1</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">04</td><td><strong>Bouton « Ajouter au panier » — version 1</strong></td><td>Uniformiser le bouton, son libellé, son état de chargement et sa confirmation d’ajout.</td><td class="priority"><span class="tag p1">P1</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">05</td><td><strong>Variantes de couleur dans le panier et le checkout</strong></td><td>Afficher clairement la couleur sélectionnée dans chaque ligne de commande et lors du paiement.</td><td class="priority"><span class="tag p1">P1</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">06</td><td><strong>Code promo avec date d’expiration</strong></td><td>Refuser automatiquement un code expiré et afficher un message compréhensible.</td><td class="priority"><span class="tag p1">P1</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">07</td><td><strong>Traduction française des états Mylerz</strong></td><td>Présenter des statuts compréhensibles et cohérents avec les statuts internes.</td><td class="priority"><span class="tag p2">P2</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+      </tbody>
+    </table>
+
+    <h2>Critères de validation stock</h2>
+    <div class="two-col">
+      <div class="card"><h3>Administration</h3><ul><li>Import accepté avec contrôle des colonnes obligatoires.</li><li>Journal d’erreurs lisible en cas de ligne invalide.</li><li>Filtre « stock faible » utilisable sur mobile et desktop.</li></ul></div>
+      <div class="card"><h3>Parcours client</h3><ul><li>Disponibilité affichée sans ambiguïté.</li><li>Ajout au panier confirmé visuellement.</li><li>Couleur et code promo conservés jusqu’au checkout.</li></ul></div>
+    </div>
+    <div class="footer"><span>Piové Cosmetics · Maintenance</span><span>Page 2 / 4</span></div>
+  </article>
+
+  <article class="page">
+    <header><img class="logo" src="frontend/public/logo.png" alt="Piové Cosmetics"><div class="doc-meta"><strong>BACKLOG DU 2ᵉ MEETING</strong><br>Commande, B2B et relation client</div></header>
+    <p class="eyebrow">02 · Commandes &amp; opérations</p>
+    <h2 style="margin-top:0">Rendre le suivi de commande plus lisible</h2>
+    <p class="section-intro">Objectif : séparer clairement les besoins B2C et B2B tout en gardant une lecture simple pour le client et le support.</p>
+    <table class="table">
+      <thead><tr><th>#</th><th>Demande</th><th>Résultat attendu</th><th>Priorité</th><th>État</th></tr></thead>
+      <tbody>
+        <tr><td class="num">08</td><td><strong>Séparer le numéro de commande dans le B2B</strong></td><td>Rendre le numéro immédiatement identifiable dans les écrans et documents B2B.</td><td class="priority"><span class="tag p1">P1</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">09</td><td><strong>Modifier l’état de livraison dans le tableau des commandes</strong></td><td>Permettre une mise à jour contrôlée et visible par les équipes autorisées.</td><td class="priority"><span class="tag p1">P1</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">10</td><td><strong>Modèle d’e-mail B2B dans la commande</strong></td><td>Fournir un modèle réutilisable avec les informations de commande, client et livraison.</td><td class="priority"><span class="tag p2">P2</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">11</td><td><strong>Vérifier les stickers d’état B2C et B2B</strong></td><td>Vérifier couleurs, libellés, contraste et cohérence sur tous les tableaux.</td><td class="priority"><span class="tag p1">P1</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+      </tbody>
+    </table>
+
+    <h2>Parcours de validation recommandé</h2>
+    <div class="two-col">
+      <div class="card"><h3>Cas B2C</h3><ul><li>Commande créée</li><li>Préparation</li><li>Expédition / livraison</li><li>Livrée, annulée ou retournée</li></ul></div>
+      <div class="card"><h3>Cas B2B</h3><ul><li>Numéro de commande distinct</li><li>Validation commerciale</li><li>Préparation par colis/carton</li><li>Livraison et preuve de remise</li></ul></div>
+    </div>
+    <div class="callout"><strong>Point d’attention.</strong> Les libellés Mylerz doivent être mappés vers des états français stables ; il faut éviter d’exposer directement des codes techniques au client final.</div>
+    <div class="footer"><span>Piové Cosmetics · Maintenance</span><span>Page 3 / 4</span></div>
+  </article>
+
+  <article class="page">
+    <header><img class="logo" src="frontend/public/logo.png" alt="Piové Cosmetics"><div class="doc-meta"><strong>BACKLOG DU 2ᵉ MEETING</strong><br>Design, contenu et merchandising</div></header>
+    <p class="eyebrow">03 · Image de marque &amp; expérience</p>
+    <h2 style="margin-top:0">Renforcer la cohérence visuelle</h2>
+    <table class="table">
+      <thead><tr><th>#</th><th>Demande</th><th>Résultat attendu</th><th>Priorité</th><th>État</th></tr></thead>
+      <tbody>
+        <tr><td class="num">12</td><td><strong>Agrandir l’image promotionnelle</strong></td><td>Donner plus d’impact aux offres sans dégrader le temps de chargement.</td><td class="priority"><span class="tag p2">P2</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">13</td><td><strong>Ajouter une image de catégorie « nouveautés »</strong></td><td>Créer un repère visuel distinct pour l’arrivée de nouveaux produits.</td><td class="priority"><span class="tag p2">P2</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">14</td><td><strong>Header noir en mode nuit, blanc en mode jour</strong></td><td>Respecter le thème actif sans perdre lisibilité, logo, navigation et icônes.</td><td class="priority"><span class="tag p2">P2</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">15</td><td><strong>Collections Summer / Winter</strong></td><td>Structurer deux collections saisonnières faciles à administrer et à mettre en avant.</td><td class="priority"><span class="tag p2">P2</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">16</td><td><strong>Bannière publicitaire pleine largeur</strong></td><td>Permettre un visuel de campagne en full width, responsive et cliquable.</td><td class="priority"><span class="tag p1">P1</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">17</td><td><strong>Images de catégories au style Piové Cosmetics</strong></td><td>Harmoniser cadrage, lumière, fonds et proportions avec l’identité de la marque.</td><td class="priority"><span class="tag p2">P2</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">18</td><td><strong>Popup avec bordure carrée</strong></td><td>Remplacer le traitement arrondi par une bordure plus éditoriale et cohérente.</td><td class="priority"><span class="tag p3">P3</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">19</td><td><strong>Autres ajustements de design</strong></td><td>Regrouper les finitions après revue des écrans et validation de la direction artistique.</td><td class="priority"><span class="tag p3">P3</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+        <tr><td class="num">20</td><td><strong>Passage du site en full width</strong></td><td>Utiliser l’espace disponible tout en conservant une largeur de lecture confortable.</td><td class="priority"><span class="tag p2">P2</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+      </tbody>
+    </table>
+
+    <h2>Plan de mise en œuvre proposé</h2>
+    <ol class="checklist" style="list-style:none">
+      <li><strong>Vague 1 — conversion :</strong> stock, panier, checkout, promo et bannières.</li>
+      <li><strong>Vague 2 — opérations :</strong> B2B, états de livraison, Mylerz et modèles e-mail.</li>
+      <li><strong>Vague 3 — identité :</strong> thème jour/nuit, collections, images et finitions graphiques.</li>
+    </ol>
+    <div class="footer"><span>Piové Cosmetics · Maintenance</span><span>Page 4 / 4</span></div>
+  </article>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compte-rendu de maintenance — Piové Cosmetics — Meeting 1</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+    @page { size: A4; margin: 0; }
+    :root { --ink:#171717; --muted:#6f6f6f; --line:#e8e5e1; --paper:#fff; --soft:#f7f5f2; --accent:#cc0000; --green:#237a57; }
+    * { box-sizing:border-box; }
+    html { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+    body { margin:0; color:var(--ink); background:#eceae7; font-family:'Poppins',Arial,Helvetica,sans-serif; font-size:9pt; line-height:1.35; }
+    .page { width:210mm; height:297mm; margin:0; padding:12mm 13mm 14mm; background:var(--paper); position:relative; overflow:hidden; }
+    .page::before { content:''; position:absolute; top:0; left:0; right:0; height:2.5mm; background:var(--accent); }
+    .page > * { position:relative; z-index:1; }
+    .page:first-child { background:radial-gradient(circle at 92% 84%,rgba(204,0,0,.24),transparent 28%),#151515; color:#fff; }
+    .page + .page { break-before:page; page-break-before:always; }
+    header { display:flex; justify-content:space-between; align-items:flex-start; padding:2mm 0 7mm; border-bottom:1px solid var(--ink); }
+    .logo { width:30mm; height:auto; }
+    .doc-meta { text-align:right; color:var(--muted); font-size:7.5pt; line-height:1.5; }
+    .doc-meta strong { display:inline-block; margin-bottom:1mm; color:var(--ink); font-size:8pt; letter-spacing:.04em; }
+    .eyebrow { margin:8mm 0 2mm; color:var(--accent); font-size:7pt; font-weight:700; letter-spacing:.18em; text-transform:uppercase; }
+    h1 { margin:0; max-width:145mm; font-size:24pt; line-height:1.05; letter-spacing:-.04em; }
+    h2 { margin:7mm 0 3mm; padding-bottom:1.5mm; border-bottom:1px solid var(--ink); font-size:13pt; letter-spacing:-.02em; font-weight:600; }
+    h3 { margin:0 0 1mm; font-size:9pt; font-weight:600; }
+    p { margin:0 0 2.5mm; }
+    .lead { max-width:140mm; margin-top:4mm; color:#3e3e3e; font-size:10pt; }
+    .metric { margin-top:7mm; padding:4mm 5mm; background:var(--accent); color:#fff; border-left:3px solid #fff; }
+    .metric strong { display:block; font-size:19pt; line-height:1.1; }
+    .metric span { color:#f0dada; font-size:8pt; }
+    .callout { margin:4mm 0; padding:3mm 4mm; border:1px solid #ead2d2; border-left:3px solid var(--accent); background:#fff8f8; }
+    .callout strong { color:var(--accent); }
+    .section-intro { color:var(--muted); font-size:8pt; }
+    .table { width:100%; table-layout:fixed; border-collapse:collapse; margin-top:2mm; font-size:7pt; }
+    .table th { padding:1.5mm; background:var(--ink); color:#fff; text-align:left; font-size:6.5pt; letter-spacing:.08em; text-transform:uppercase; }
+    .table td { padding:1.7mm 1.5mm; border-bottom:1px solid var(--line); vertical-align:top; }
+    .table tbody tr:nth-child(even) { background:#faf9f7; }
+    .table tr { break-inside:avoid; }
+    .num { width:8mm; color:var(--muted); font-weight:700; }
+    .priority { width:19mm; white-space:nowrap; }
+    .status { width:30mm; white-space:nowrap; }
+    .tag { display:inline-block; padding:.7mm 1.5mm; border-radius:999px; font-size:6.5pt; font-weight:700; letter-spacing:.03em; }
+    .p1 { background:#fde7e9; color:#a82235; } .p2 { background:#fff0d6; color:#8a5708; }
+    .done { background:#e2f2eb; color:var(--green); }
+    .two-col { display:grid; grid-template-columns:1fr 1fr; gap:5mm; }
+    .card { padding:3mm; background:var(--soft); border:1px solid var(--line); border-top:2px solid var(--ink); break-inside:avoid; }
+    .card ul { margin:2mm 0 0; padding-left:4mm; }
+    .card li { margin-bottom:1mm; }
+    .checklist { list-style:none; margin:0; padding:0; }
+    .checklist li { position:relative; padding:1.8mm 0 1.8mm 6mm; border-bottom:1px solid var(--line); }
+    .checklist li::before { content:'✓'; position:absolute; left:0; color:var(--green); font-weight:700; }
+    .footer { position:absolute; bottom:7mm; left:13mm; right:13mm; display:flex; justify-content:space-between; color:#888; font-size:7pt; border-top:1px solid var(--line); padding-top:2mm; letter-spacing:.02em; }
+    .small { color:var(--muted); font-size:7.5pt; }
+    .page:first-child .logo { filter:invert(1); }
+    .page:first-child header { border-color:rgba(255,255,255,.35); }
+    .page:first-child .doc-meta,.page:first-child .small { color:#bdbdbd; }
+    .page:first-child .doc-meta strong { color:#fff; }
+    .page:first-child .eyebrow { color:#ff5b5b; }
+    .page:first-child .lead { color:#d7d7d7; }
+    .page:first-child h2 { border-color:rgba(255,255,255,.45); }
+    .page:first-child .callout { border-color:rgba(204,0,0,.8); background:rgba(204,0,0,.12); color:#e8e8e8; }
+    .page:first-child .callout strong { color:#ff5b5b; }
+    .page:first-child .card { background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.18); border-top-color:var(--accent); }
+    .page:first-child .card p { color:#d7d7d7; }
+    .page:first-child .footer { color:#aaa; border-color:rgba(255,255,255,.25); }
+    .page > .footer { position:absolute; }
+    @media screen { .page { margin:10mm auto; box-shadow:0 2mm 8mm rgba(0,0,0,.12); } }
+    @media print { body { background:#fff; } }
+  </style>
+</head>
+<body>
+  <article class="page">
+    <header><img class="logo" src="frontend/public/logo.png" alt="Piové Cosmetics"><div class="doc-meta"><strong>COMPTE-RENDU DE MAINTENANCE</strong><br>1er meeting — cadrage B2B &amp; expérience<br>15 octobre 2026<br>Version 2.0 · Confidentiel</div></header>
+    <p class="eyebrow">Piové Cosmetics · feuille de route B2B</p>
+    <h1>Structurer une expérience B2B claire, efficace et prête à évoluer.</h1>
+    <p class="lead">Ce document formalise les remarques du premier meeting de maintenance et les traduit en actions concrètes pour le parcours professionnel Piové Cosmetics.</p>
+    <div class="metric"><strong>6</strong><span>points de suivi B2B recensés</span></div>
+    <div class="callout"><strong>Objet du document.</strong> Aligner les équipes produit, design et administration sur les priorités B2B avant mise en production.</div>
+    <h2>Résumé exécutif</h2>
+    <div class="two-col"><div class="card"><h3>Priorité parcours</h3><p>Simplifier l’inscription, clarifier la commande et retirer le paiement en ligne du parcours B2B.</p></div><div class="card"><h3>Priorité opérationnelle</h3><p>Donner à l’administration les outils nécessaires pour gérer remises, cartons et informations de commande.</p></div></div>
+    <h2>Orientation design</h2>
+    <p class="small">Un parcours professionnel, lisible et orienté compte client, avec une séparation nette entre les usages B2C et B2B.</p>
+    <div class="footer"><span>Piové Cosmetics · Maintenance</span><span>Page 1 / 3</span></div>
+  </article>
+
+  <article class="page">
+    <header><img class="logo" src="frontend/public/logo.png" alt="Piové Cosmetics"><div class="doc-meta"><strong>BACKLOG DU 1er MEETING</strong><br>Demandes fonctionnelles B2B</div></header>
+    <p class="eyebrow">01 · Commande &amp; administration</p>
+    <h2 style="margin-top:0">Sécuriser le parcours de commande B2B</h2>
+    <p class="section-intro">Objectif : permettre aux clients professionnels et aux équipes internes de gérer les commandes avec des règles adaptées au B2B.</p>
+    <table class="table"><thead><tr><th>#</th><th>Demande</th><th>Résultat attendu</th><th>Priorité</th><th>État</th></tr></thead><tbody>
+      <tr><td class="num">01</td><td><strong>Spécification des produits en B2B</strong></td><td>Afficher les informations professionnelles utiles : conditionnement, quantité minimale, unité et disponibilité.</td><td class="priority"><span class="tag p1">P1</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+      <tr><td class="num">02</td><td><strong>Supprimer le paiement en ligne sur le B2B</strong></td><td>Remplacer le paiement immédiat par une demande de commande ou une validation commerciale.</td><td class="priority"><span class="tag p1">P1</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+      <tr><td class="num">03</td><td><strong>Régler les informations de commande dans l’administration B2B</strong></td><td>Rendre visibles les champs client, société, livraison, conditions et statut de validation.</td><td class="priority"><span class="tag p1">P1</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+      <tr><td class="num">04</td><td><strong>Simplifier la page d’inscription B2B</strong></td><td>Réduire les champs, guider la saisie et distinguer clairement le compte professionnel.</td><td class="priority"><span class="tag p2">P2</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+      <tr><td class="num">05</td><td><strong>Visibilité des cartons et boîtes B2B</strong></td><td>Afficher le conditionnement par carton/boîte dans la fiche produit et le récapitulatif de commande.</td><td class="priority"><span class="tag p1">P1</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+      <tr><td class="num">06</td><td><strong>Gérer les remises de commande depuis l’administration</strong></td><td>Permettre l’application contrôlée d’une remise avant validation de la commande B2B.</td><td class="priority"><span class="tag p1">P1</span></td><td class="status"><span class="tag done">Validé</span></td></tr>
+    </tbody></table>
+    <h2>Principes de gestion</h2>
+    <div class="two-col"><div class="card"><h3>Client professionnel</h3><ul><li>Commande sans paiement en ligne.</li><li>Conditionnement explicite.</li><li>Compte et informations société simplifiés.</li></ul></div><div class="card"><h3>Équipe administration</h3><ul><li>Lecture complète de la commande.</li><li>Remise appliquée avec traçabilité.</li><li>Validation commerciale maîtrisée.</li></ul></div></div>
+    <div class="footer"><span>Piové Cosmetics · Maintenance</span><span>Page 2 / 3</span></div>
+  </article>
+
+  <article class="page">
+    <header><img class="logo" src="frontend/public/logo.png" alt="Piové Cosmetics"><div class="doc-meta"><strong>CADRE DE VALIDATION</strong><br>Meeting 1 · 15 octobre 2026</div></header>
+    <p class="eyebrow">02 · Critères de réussite</p>
+    <h2 style="margin-top:0">Définir une base B2B cohérente</h2>
+    <p class="section-intro">Les critères ci-dessous servent de référence pour la revue fonctionnelle, la recette et la validation finale.</p>
+    <ul class="checklist"><li><strong>Fiche produit B2B lisible.</strong> Le conditionnement, les unités et les contraintes de commande sont compréhensibles sans information cachée.</li><li><strong>Commande sans paiement en ligne.</strong> Le client professionnel suit un parcours de demande et de validation adapté.</li><li><strong>Inscription courte et guidée.</strong> Les champs nécessaires à la création du compte sont limités et correctement expliqués.</li><li><strong>Administration complète.</strong> Les informations de commande et les remises sont visibles et modifiables selon les droits.</li><li><strong>Cartons et boîtes identifiables.</strong> Le conditionnement reste cohérent entre produit, panier, commande et administration.</li></ul>
+    <h2>Plan de mise en œuvre proposé</h2>
+    <div class="two-col"><div class="card"><h3>Vague 1 — parcours</h3><p>Inscription B2B, fiche produit, conditionnement et retrait du paiement en ligne.</p></div><div class="card"><h3>Vague 2 — opérations</h3><p>Administration des commandes, informations complémentaires et gestion des remises.</p></div></div>
+    <div class="callout"><strong>Point d’attention.</strong> Les règles B2B doivent rester séparées des règles B2C afin d’éviter les ambiguïtés de paiement, de prix et de conditionnement.</div>
+    <p class="small">Document de référence · Piové Cosmetics · Version 2.0 · 15 octobre 2026</p>
+    <div class="footer"><span>Piové Cosmetics · Maintenance</span><span>Page 3 / 3</span></div>
+  </article>
+</body>
+</html>

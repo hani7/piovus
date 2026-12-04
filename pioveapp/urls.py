@@ -5,6 +5,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from .views import (
     CategoryViewSet, ProductViewSet, BannerViewSet,
     RegisterView, B2BRegisterView, LoginView, LogoutView, ProfileView, VerifyOTPView, PasswordChangeView,
+    DjezzyCampusCheckView, DjezzyCampusVerifyAccountView,
     GoogleLoginView, FacebookLoginView,
     OrderViewSet,
     AdminDashboardView, AdminActivityLogView,
@@ -13,7 +14,7 @@ from .views import (
     DeliveryCompanyViewSet, DeliveryRateViewSet, CustomerViewSet,
     AdminNewsletterSendView, AdminNewsletterUploadImageView, AdminReportView, ApplyCouponView,
     SiteSettingsView, AdminSiteSettingsView, AdminB2BRequestViewSet,
-    mylerz_webhook, satim_callback, satim_test_view, AdminMediaView,
+    satim_callback, satim_test_view, AdminMediaView,
     AdminProfileView, AdminChangePasswordView, TrackOrderView,
     AdminBoutiqueViewSet, BoutiqueOrderViewSet, BoutiqueLoginView,
     yassir_initiate, yassir_callback, yassir_webhook, yassir_verify,
@@ -80,7 +81,6 @@ urlpatterns = [
     path('yassir/verify/', yassir_verify, name='yassir-verify'),
     path('yassir/webhook/', yassir_webhook, name='yassir-webhook'),
     path('apply-coupon/', ApplyCouponView.as_view(), name='apply-coupon'),
-    path('mylerz/webhook/', mylerz_webhook, name='mylerz-webhook'),
     path('track/', TrackOrderView.as_view(), name='track-order'),
     path('satim/callback/', satim_callback, name='satim-callback'),
     path('satim/test/', satim_test_view, name='satim-test'),
@@ -99,6 +99,8 @@ urlpatterns = [
     path('auth/google/', GoogleLoginView.as_view(), name='auth-google'),
     path('auth/facebook/', FacebookLoginView.as_view(), name='auth-facebook'),
     path('auth/token/refresh/', TokenRefreshView.as_view(), name='token-refresh'),
+    path('djezzy-campus/check/', DjezzyCampusCheckView.as_view(), name='djezzy-campus-check'),
+    path('djezzy-campus/verify/', DjezzyCampusVerifyAccountView.as_view(), name='djezzy-campus-verify'),
     # Boutique
     path('boutique/login/', BoutiqueLoginView.as_view(), name='boutique-login'),
     path('boutique/', include(boutique_router.urls)),

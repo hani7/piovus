@@ -43,6 +43,9 @@ export default function CheckoutPage() {
 
   const total = items.reduce((s, i) => s + i.price * i.quantity, 0)
   const isB2B = user?.profile?.is_b2b || false
+  const isDjezzyCampus = Boolean(!isB2B && user?.profile?.is_djezzy_campus)
+  const djezzyDiscount = isDjezzyCampus ? Math.round(total * 0.10 * 100) / 100 : 0
+  const productsAfterDiscount = isDjezzyCampus ? Math.max(0, total - djezzyDiscount) : (coupon ? coupon.new_total : total)
   const minOrderAmount = isB2B ? 20000 : 1500
   const totalWeight = items.reduce((s, i) => s + (i.weight || 0) * i.quantity, 0)
 
@@ -198,8 +201,8 @@ export default function CheckoutPage() {
           }
           return acc
         }, []),
-        coupon_id: coupon ? coupon.id : null,
-        discount_amount: coupon ? coupon.discount_amount : 0,
+        coupon_id: isDjezzyCampus ? null : (coupon ? coupon.id : null),
+        discount_amount: isDjezzyCampus ? djezzyDiscount : (coupon ? coupon.discount_amount : 0),
         source: localStorage.getItem('order_source') || 'direct',
       }
       const res = await createOrder(payload)
@@ -250,7 +253,7 @@ export default function CheckoutPage() {
       } else {
         // Paiement à la livraison (cash)
         clearCart()
-        const finalValue = total + deliveryCost - (coupon ? coupon.discount_amount : 0)
+        const finalValue = productsAfterDiscount + deliveryCost
         playSuccessSound()
         navigate('/order-confirmed', {
           replace: true,
@@ -288,6 +291,28 @@ export default function CheckoutPage() {
         {/* Form */}
         <div className="checkout-form-wrap">
           <h1 className="checkout-page__title">Finaliser la commande</h1>
+          {isDjezzyCampus && (
+            <div style={{
+              marginBottom: 18, padding: '12px 16px', borderRadius: 10,
+              background: 'rgba(227, 6, 19, 0.06)', border: '1px solid rgba(227, 6, 19, 0.25)',
+              color: '#b91c1c', fontSize: '0.9rem', fontWeight: 600
+            }}>
+              Avantage Djezzy Campus actif : <strong>-10%</strong> appliqués automatiquement sur le total des produits (hors livraison) pour tous les modes de paiement.
+            </div>
+          )}
+          {!user && (
+            <div style={{
+              marginBottom: 18, padding: '10px 14px', borderRadius: 10,
+              background: '#fafafa', border: '1px solid var(--color-gray-200)',
+              fontSize: '0.86rem', color: 'var(--color-gray-700)'
+            }}>
+              Inscrit(e) à <strong style={{ color: '#e30613' }}>Djezzy Campus</strong> ?{' '}
+              <Link to="/compte" style={{ color: '#e30613', fontWeight: 700, textDecoration: 'underline' }}>
+                Connectez-vous ou créez votre compte
+              </Link>{' '}
+              pour profiter de -10% sur vos produits.
+            </div>
+          )}
           <form onSubmit={handleSubmit} className="checkout-form" id="checkout-form">
 
             <div className="checkout-section">
@@ -458,7 +483,7 @@ export default function CheckoutPage() {
             )}
 
             <button type="submit" className="btn btn-accent checkout-submit-btn" disabled={loading || total < minOrderAmount} id="submit-order-btn" style={{ fontSize: 'clamp(0.75rem, 3vw, 1rem)', letterSpacing: '0.03em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {loading ? 'Traitement...' : `Confirmer la commande — ${((coupon ? coupon.new_total : total) + (!isB2B && form.payment_method !== 'cib' && form.payment_method !== 'yassir' ? deliveryCost : 0)).toLocaleString('fr-DZ')} DA`}
+              {loading ? 'Traitement...' : `Confirmer la commande — ${(productsAfterDiscount + (!isB2B && form.payment_method !== 'cib' && form.payment_method !== 'yassir' ? deliveryCost : 0)).toLocaleString('fr-DZ')} DA`}
             </button>
           </form>
         </div>
@@ -497,7 +522,12 @@ export default function CheckoutPage() {
               <span>Sous-total</span>
               <span>{total.toLocaleString('fr-DZ')} DA</span>
             </div>
-            {coupon && (
+            {isDjezzyCampus && djezzyDiscount > 0 ? (
+              <div className="checkout-summary__row" style={{ color: '#e30613', fontWeight: 600 }}>
+                <span>Djezzy Campus (-10% produits)</span>
+                <span>-{djezzyDiscount.toLocaleString('fr-DZ')} DA</span>
+              </div>
+            ) : coupon && (
               <div className="checkout-summary__row" style={{ color: 'var(--color-primary)' }}>
                 <span>Code: {coupon.code}</span>
                 <span>-{coupon.discount_amount.toLocaleString('fr-DZ')} DA</span>
@@ -512,7 +542,7 @@ export default function CheckoutPage() {
             <div className="checkout-summary__row checkout-summary__row--total" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', marginBottom: (form.payment_method === 'cib' || form.payment_method === 'yassir') ? 8 : 0 }}>
                 <span>{isB2B ? 'Total des produits' : `Total estimé ${(form.payment_method === 'cib' || form.payment_method === 'yassir') ? '(en ligne)' : ''}`}</span>
-                <span>{((coupon ? coupon.new_total : total) + (!isB2B && form.payment_method !== 'cib' && form.payment_method !== 'yassir' ? deliveryCost : 0)).toLocaleString('fr-DZ')} DA</span>
+                <span>{(productsAfterDiscount + (!isB2B && form.payment_method !== 'cib' && form.payment_method !== 'yassir' ? deliveryCost : 0)).toLocaleString('fr-DZ')} DA</span>
               </div>
               {!isB2B && (form.payment_method === 'cib' || form.payment_method === 'yassir') && deliveryCost > 0 && (
                 <div style={{ fontSize: '0.85rem', color: '#cc0000', fontWeight: 'bold', width: '100%', textAlign: 'right' }}>

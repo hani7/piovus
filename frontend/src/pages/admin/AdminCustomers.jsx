@@ -176,6 +176,11 @@ export default function AdminCustomers() {
           style={{ padding: '6px 12px', fontSize: '0.85rem', borderColor: segment === 'newsletter' ? '' : '#ec4899', color: segment === 'newsletter' ? '#fff' : '#ec4899', background: segment === 'newsletter' ? '#ec4899' : 'transparent' }}
           onClick={() => setSegment('newsletter')}
         >📬 Abonnés Newsletter</button>
+        <button 
+          className={`btn ${segment === 'djezzy_campus' ? 'btn-primary' : 'btn-outline'}`} 
+          style={{ padding: '6px 12px', fontSize: '0.85rem', borderColor: segment === 'djezzy_campus' ? '' : '#e30613', color: segment === 'djezzy_campus' ? '#fff' : '#e30613', background: segment === 'djezzy_campus' ? '#e30613' : 'transparent' }}
+          onClick={() => setSegment('djezzy_campus')}
+        >🎓 Djezzy Campus (-10%)</button>
       </div>
 
       <div className="admin-table-wrap">
@@ -231,6 +236,9 @@ export default function AdminCustomers() {
                       )}
                       {c.is_newsletter && (
                         <span className="badge" style={{ background: '#ec4899', color: '#fff', fontWeight: 600 }}>Newsletter</span>
+                      )}
+                      {c.is_djezzy_campus && (
+                        <span className="badge" style={{ background: '#e30613', color: '#fff', fontWeight: 600 }}>Djezzy Campus</span>
                       )}
                     </div>
                   </td>

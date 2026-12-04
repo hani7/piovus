@@ -1,16 +1,22 @@
 import { useState, useEffect } from 'react'
 import { useAuthStore } from '../store/authStore'
+import { verifyDjezzyCampus } from '../api/auth'
 import client from '../api/client'
-import { Settings, Save, Lock } from 'lucide-react'
+import { Settings, Save, Lock, CheckCircle } from 'lucide-react'
 import './AccountPage.css'
 
 export default function SettingsPage() {
   const { user, setUser } = useAuthStore()
 
-  const [profileForm, setProfileForm] = useState({ first_name: '', last_name: '', email: '' })
+  const [profileForm, setProfileForm] = useState({ first_name: '', last_name: '', email: '', phone: '' })
   const [profileLoading, setProfileLoading] = useState(false)
   const [profileSuccess, setProfileSuccess] = useState(false)
   const [profileError, setProfileError] = useState('')
+
+  const [djezzyPhone, setDjezzyPhone] = useState('')
+  const [djezzyLoading, setDjezzyLoading] = useState(false)
+  const [djezzySuccess, setDjezzySuccess] = useState('')
+  const [djezzyError, setDjezzyError] = useState('')
 
   const [passwordForm, setPasswordForm] = useState({ current_password: '', new_password: '', confirm_password: '' })
   const [passwordLoading, setPasswordLoading] = useState(false)
@@ -19,7 +25,9 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (user) {
-      setProfileForm({ first_name: user.first_name || '', last_name: user.last_name || '', email: user.email || '' })
+      const phone = user.profile?.phone || ''
+      setProfileForm({ first_name: user.first_name || '', last_name: user.last_name || '', email: user.email || '', phone })
+      setDjezzyPhone(phone)
     }
   }, [user])
 
@@ -29,13 +37,30 @@ export default function SettingsPage() {
     e.preventDefault()
     setProfileLoading(true); setProfileError(''); setProfileSuccess(false)
     try {
-      const res = await client.patch('/auth/profile/', profileForm)
+      const res = await client.patch('/auth/profile/', {
+        first_name: profileForm.first_name,
+        last_name: profileForm.last_name,
+        email: profileForm.email,
+        profile: { phone: profileForm.phone },
+      })
       setUser({ ...user, ...res.data })
       setProfileSuccess(true)
       setTimeout(() => setProfileSuccess(false), 3000)
     } catch (err) {
       setProfileError(err.response?.data?.error || "Erreur lors de la mise à jour.")
     } finally { setProfileLoading(false) }
+  }
+
+  const handleDjezzyVerify = async (e) => {
+    e.preventDefault()
+    setDjezzyLoading(true); setDjezzyError(''); setDjezzySuccess('')
+    try {
+      const res = await verifyDjezzyCampus(djezzyPhone.trim())
+      setUser(res.data.user)
+      setDjezzySuccess('Votre compte Djezzy Campus (-10%) est maintenant activé !')
+    } catch (err) {
+      setDjezzyError(err.response?.data?.error || "Impossible de vérifier ce numéro Djezzy Campus.")
+    } finally { setDjezzyLoading(false) }
   }
 
   const handlePasswordSubmit = async (e) => {
@@ -83,12 +108,56 @@ export default function SettingsPage() {
             <input className="settings-input" type="email" value={profileForm.email}
               onChange={e => setProfileForm({...profileForm, email: e.target.value})} />
           </div>
+          <div>
+            <label className="settings-label">Téléphone</label>
+            <input className="settings-input" type="text" value={profileForm.phone}
+              onChange={e => setProfileForm({...profileForm, phone: e.target.value})} placeholder="07XXXXXXXX" />
+          </div>
           <button type="submit" disabled={profileLoading}
             className={`settings-btn settings-btn--primary`}>
             <Save size={18} /> {profileLoading ? 'Enregistrement...' : 'Enregistrer'}
           </button>
         </form>
       </div>
+
+      {/* Programme Djezzy Campus */}
+      {!user.profile?.is_b2b && (
+        <div className="settings-card">
+          <h2 className="settings-card__title">Programme Djezzy Campus (-10%)</h2>
+          {user.profile?.is_djezzy_campus ? (
+            <div className="settings-alert settings-alert--success" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <CheckCircle size={18} />
+              <span>
+                Statut actif sur le numéro <strong>{user.profile.djezzy_msisdn || user.profile.phone}</strong> — Vous bénéficiez de -10% sur tous vos produits (hors livraison) quel que soit votre mode de paiement.
+              </span>
+            </div>
+          ) : (
+            <>
+              <p style={{ fontSize: '0.88rem', color: 'var(--color-gray-600)', marginBottom: 14 }}>
+                Saisissez votre numéro de téléphone inscrit à Djezzy Campus pour activer automatiquement votre réduction de 10% sur les produits.
+              </p>
+              {djezzyError && <div className="settings-alert settings-alert--error">{djezzyError}</div>}
+              {djezzySuccess && <div className="settings-alert settings-alert--success">{djezzySuccess}</div>}
+              <form onSubmit={handleDjezzyVerify} className="settings-form">
+                <div>
+                  <label className="settings-label">Numéro Djezzy Campus</label>
+                  <input
+                    className="settings-input"
+                    type="text"
+                    required
+                    value={djezzyPhone}
+                    onChange={e => setDjezzyPhone(e.target.value)}
+                    placeholder="07XXXXXXXX"
+                  />
+                </div>
+                <button type="submit" disabled={djezzyLoading} className="settings-btn settings-btn--primary">
+                  {djezzyLoading ? 'Vérification...' : 'Vérifier et activer Djezzy Campus'}
+                </button>
+              </form>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Changer le mot de passe */}
       <div className="settings-card">

@@ -169,6 +169,8 @@ export const useAuthStore = create(
 
       clearError: () => set({ error: null }),
 
+      setUser: (user) => set({ user }),
+
       refreshUser: async () => {
         try {
           const { getProfile } = await import('../api/auth')

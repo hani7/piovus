@@ -264,6 +264,10 @@ class UserProfile(models.Model):
     nrc_file = models.FileField(upload_to='b2b_docs/', blank=True, null=True, verbose_name="Document NRC")
     is_b2b_pending = models.BooleanField(default=False)
     loyalty_points = models.PositiveIntegerField(default=0, help_text="Points de fidélité (1 point = 1 DA)")
+    is_djezzy_campus = models.BooleanField(default=False, verbose_name="Inscrit Djezzy Campus")
+    djezzy_msisdn = models.CharField(max_length=20, blank=True, default='', verbose_name="MSISDN Djezzy Campus")
+    djezzy_subscribed = models.BooleanField(default=False, verbose_name="Abonné programme Djezzy Campus")
+    djezzy_verified_at = models.DateTimeField(null=True, blank=True, verbose_name="Date vérification Djezzy Campus")
 
     def __str__(self):
         return f"Profile — {self.user.username}"
@@ -303,6 +307,7 @@ class Customer(models.Model):
     email = models.EmailField(blank=True)
     is_blacklisted = models.BooleanField(default=False)
     is_b2b = models.BooleanField(default=False)
+    is_djezzy_campus = models.BooleanField(default=False)
     is_newsletter = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -408,6 +413,7 @@ class Order(models.Model):
     # Coupon fields
     coupon = models.ForeignKey(Coupon, on_delete=models.SET_NULL, null=True, blank=True, related_name='orders')
     discount_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    djezzy_campus_discount = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="Remise Djezzy Campus")
 
     # Separate customer-facing sequence for B2B orders; the primary key remains internal.
     b2b_order_number = models.PositiveIntegerField(null=True, blank=True, unique=True)
@@ -443,12 +449,20 @@ class Order(models.Model):
         return f"Commande #{self.order_number} — {name}"
 
     def recalculate_total(self):
-        subtotal = sum(item.subtotal for item in self.items.all())
+        from django.conf import settings
+        subtotal = sum((item.subtotal for item in self.items.all()), Decimal('0'))
         delivery = self.delivery_cost or Decimal('0')
+        update_fields = ['total']
+        if self.djezzy_campus_discount and self.djezzy_campus_discount > 0:
+            other_discount = max(Decimal('0'), (self.discount_amount or Decimal('0')) - self.djezzy_campus_discount)
+            pct = Decimal(str(getattr(settings, 'DJEZZY_DISCOUNT_PERCENT', '10') or '10'))
+            self.djezzy_campus_discount = (subtotal * pct / Decimal('100')).quantize(Decimal('0.01'))
+            self.discount_amount = min(subtotal, other_discount + self.djezzy_campus_discount)
+            update_fields.extend(['djezzy_campus_discount', 'discount_amount'])
         discount = self.discount_amount or Decimal('0')
         # Total = articles + livraison - réduction
         self.total = max(Decimal('0'), subtotal + delivery - discount)
-        self.save(update_fields=['total'])
+        self.save(update_fields=update_fields)
 
 
 class OrderItem(models.Model):

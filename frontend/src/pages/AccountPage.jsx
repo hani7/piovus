@@ -3,7 +3,8 @@ import { useNavigate, Link } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { useWishlistStore } from '../store/wishlistStore'
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google'
-import { LayoutDashboard, Package, MapPin, Settings, LogOut, ChevronRight, Gift, Heart } from 'lucide-react'
+import { LayoutDashboard, Package, MapPin, Settings, LogOut, ChevronRight, Gift, Heart, CheckCircle, AlertCircle } from 'lucide-react'
+import { checkDjezzyCampus } from '../api/auth'
 import client from '../api/client'
 import AccountLayout from './AccountLayout'
 import B2BAccountDashboard from '../components/B2BAccountDashboard'
@@ -21,8 +22,9 @@ export default function AccountPage() {
 
   const [loginForm, setLoginForm] = useState({ username: '', password: '' })
   const [registerForm, setRegisterForm] = useState({
-    first_name: '', last_name: '', username: '', email: '', phone: '', password: '', password2: ''
+    first_name: '', last_name: '', username: '', email: '', phone: '', password: '', password2: '', is_djezzy_campus: false
   })
+  const [djezzyCheck, setDjezzyCheck] = useState({ status: null, message: '' })
   const [b2bForm, setB2bForm] = useState({
     company_name: '', nrc: '', username: '', email: '', phone: '', password: '', password2: '', nrc_file: null
   })
@@ -85,6 +87,14 @@ export default function AccountPage() {
                 </div>
                 <h3>{user.first_name || user.username}</h3>
                 <p>{user.email}</p>
+                {user.profile?.is_djezzy_campus && (
+                  <span style={{
+                    display: 'inline-block', marginTop: 8, padding: '4px 10px', borderRadius: 999,
+                    background: '#e30613', color: '#fff', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.03em'
+                  }}>
+                    Djezzy Campus (-10%)
+                  </span>
+                )}
               </div>
               <nav className="account-sidebar__nav">
                 <Link to="/compte" className="account-nav-item active"><LayoutDashboard size={20} /> Tableau de bord</Link>
@@ -102,6 +112,23 @@ export default function AccountPage() {
                 <div className="banner-text">
                   <h1>Bienvenue, {user.first_name || user.username} 👋</h1>
                   <p>Gérez vos commandes, adresses et préférences depuis votre espace personnel.</p>
+                  {user.profile?.is_djezzy_campus ? (
+                    <div style={{
+                      marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 8,
+                      padding: '6px 12px', borderRadius: 8, background: 'rgba(227, 6, 19, 0.08)',
+                      border: '1px solid rgba(227, 6, 19, 0.25)', color: '#b91c1c', fontSize: '0.85rem', fontWeight: 600
+                    }}>
+                      <CheckCircle size={16} />
+                      Avantage Djezzy Campus actif : -10% automatique sur tous les produits (hors livraison), sur tous les modes de paiement.
+                    </div>
+                  ) : (
+                    <div style={{ marginTop: 10, fontSize: '0.85rem', color: 'var(--color-gray-600)' }}>
+                      Inscrit à <strong>Djezzy Campus</strong> ?{' '}
+                      <Link to="/compte/parametres" style={{ color: '#e30613', fontWeight: 600, textDecoration: 'underline' }}>
+                        Vérifier votre numéro pour profiter de -10%
+                      </Link>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -202,6 +229,27 @@ export default function AccountPage() {
     if (res.success) navigate('/compte')
   }
 
+  const handleCheckDjezzyPhone = async () => {
+    if (!registerForm.phone.trim()) {
+      setDjezzyCheck({ status: 'error', message: 'Veuillez saisir votre numéro de téléphone.' })
+      return
+    }
+    setDjezzyCheck({ status: 'checking', message: 'Vérification Djezzy Campus en cours...' })
+    try {
+      const res = await checkDjezzyCampus(registerForm.phone.trim())
+      if (res.data.already_registered) {
+        setDjezzyCheck({ status: 'error', message: 'Un compte Djezzy Campus est déjà associé à ce numéro.' })
+      } else if (res.data.eligible) {
+        setDjezzyCheck({ status: 'eligible', message: 'Numéro Djezzy Campus vérifié ! Vous bénéficierez de -10% sur tous vos produits.' })
+      } else {
+        setDjezzyCheck({ status: 'ineligible', message: "Ce numéro n'est pas inscrit au programme Djezzy Campus." })
+      }
+    } catch (err) {
+      const msg = err?.response?.data?.error || 'Impossible de vérifier ce numéro pour le moment.'
+      setDjezzyCheck({ status: 'error', message: msg })
+    }
+  }
+
   const handleRegisterB2B = async (e) => {
     e.preventDefault()
     if (b2bForm.password !== b2bForm.password2) {
@@ -282,8 +330,8 @@ export default function AccountPage() {
         <div className="container auth-single-wrap">
           <form className="auth-form-card" onSubmit={handleLogin} id="form-login">
             <div className="form-group">
-              <label className="form-label" htmlFor="login_username">Nom d'utilisateur ou Email</label>
-              <input className="form-input" id="login_username" value={loginForm.username} onChange={(e) => setLoginForm({...loginForm, username: e.target.value})} required />
+              <label className="form-label" htmlFor="login_username">Nom d'utilisateur, Email ou Téléphone</label>
+              <input className="form-input" id="login_username" value={loginForm.username} onChange={(e) => setLoginForm({...loginForm, username: e.target.value})} placeholder="Nom d'utilisateur, email ou 07XXXXXXXX" required />
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="login_password">Mot de passe</label>
@@ -325,8 +373,83 @@ export default function AccountPage() {
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="phone">Téléphone *</label>
-                  <input className="form-input" id="phone" value={registerForm.phone} onChange={(e) => setRegisterForm({...registerForm, phone: e.target.value})} required />
+                  <input
+                    className="form-input"
+                    id="phone"
+                    value={registerForm.phone}
+                    onChange={(e) => {
+                      setRegisterForm({ ...registerForm, phone: e.target.value })
+                      if (djezzyCheck.status) setDjezzyCheck({ status: null, message: '' })
+                    }}
+                    placeholder="07XXXXXXXX"
+                    required
+                  />
                 </div>
+              </div>
+              <div
+                style={{
+                  marginBottom: 16,
+                  padding: '12px 14px',
+                  borderRadius: 10,
+                  border: registerForm.is_djezzy_campus ? '1.5px solid #e30613' : '1px solid var(--color-gray-200)',
+                  background: registerForm.is_djezzy_campus ? 'rgba(227, 6, 19, 0.04)' : '#fafafa',
+                }}
+              >
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', fontWeight: 600, fontSize: '0.9rem' }}>
+                  <input
+                    type="checkbox"
+                    id="is_djezzy_campus"
+                    checked={registerForm.is_djezzy_campus}
+                    onChange={(e) => {
+                      setRegisterForm({ ...registerForm, is_djezzy_campus: e.target.checked })
+                      if (!e.target.checked) setDjezzyCheck({ status: null, message: '' })
+                    }}
+                    style={{ marginTop: 3 }}
+                  />
+                  <span>
+                    Je suis inscrit(e) à <strong style={{ color: '#e30613' }}>Djezzy Campus</strong>{' '}
+                    <span style={{ fontWeight: 500, color: 'var(--color-gray-600)' }}>
+                      (-10% sur le total des produits, hors livraison, sur tous les modes de paiement)
+                    </span>
+                  </span>
+                </label>
+                {registerForm.is_djezzy_campus && (
+                  <div style={{ marginTop: 10, paddingLeft: 24 }}>
+                    <button
+                      type="button"
+                      onClick={handleCheckDjezzyPhone}
+                      disabled={djezzyCheck.status === 'checking'}
+                      style={{
+                        padding: '6px 12px',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        borderRadius: 6,
+                        border: '1px solid #e30613',
+                        background: '#fff',
+                        color: '#e30613',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {djezzyCheck.status === 'checking' ? 'Vérification...' : 'Vérifier mon numéro Djezzy Campus'}
+                    </button>
+                    {djezzyCheck.message && (
+                      <div
+                        style={{
+                          marginTop: 8,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          fontSize: '0.82rem',
+                          fontWeight: 600,
+                          color: djezzyCheck.status === 'eligible' ? '#15803d' : '#b91c1c',
+                        }}
+                      >
+                        {djezzyCheck.status === 'eligible' ? <CheckCircle size={15} /> : <AlertCircle size={15} />}
+                        <span>{djezzyCheck.message}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
               <div className="checkout-grid-2">
                 <div className="form-group">

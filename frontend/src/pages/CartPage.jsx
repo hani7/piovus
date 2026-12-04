@@ -14,6 +14,9 @@ export default function CartPage() {
   const [couponError, setCouponError] = useState('')
   const { user } = useAuthStore()
   const isB2B = user?.profile?.is_b2b || false
+  const isDjezzyCampus = Boolean(!isB2B && user?.profile?.is_djezzy_campus)
+  const djezzyDiscount = isDjezzyCampus ? Math.round(total * 0.10 * 100) / 100 : 0
+  const finalProductsTotal = isDjezzyCampus ? Math.max(0, total - djezzyDiscount) : (coupon ? coupon.new_total : total)
   const minOrderAmount = isB2B ? 20000 : 1500
   const [isApplying, setIsApplying] = useState(false)
 
@@ -130,7 +133,16 @@ export default function CartPage() {
           </div>
 
           <div style={{ marginTop: 16, marginBottom: 16 }}>
-            {coupon ? (
+            {isDjezzyCampus ? (
+              <div style={{ background: 'rgba(227, 6, 19, 0.06)', border: '1px solid rgba(227, 6, 19, 0.25)', padding: 12, borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <span style={{ fontWeight: 700, color: '#e30613', fontSize: '0.9rem' }}>Djezzy Campus (-10%)</span>
+                  <div style={{ fontSize: '0.82rem', color: '#b91c1c' }}>
+                    -{djezzyDiscount.toLocaleString('fr-DZ')} DA sur vos produits (hors livraison)
+                  </div>
+                </div>
+              </div>
+            ) : coupon ? (
               <div style={{ background: 'var(--color-gray-100)', padding: 12, borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
                   <span style={{ fontWeight: 600 }}>{coupon.code}</span>
@@ -163,7 +175,7 @@ export default function CartPage() {
           </div>
           <div className="cart-summary__total">
             <span>Total</span>
-            <span>{coupon ? coupon.new_total.toLocaleString('fr-DZ') : total.toLocaleString('fr-DZ')} DA</span>
+            <span>{finalProductsTotal.toLocaleString('fr-DZ')} DA</span>
           </div>
 
           {total < minOrderAmount && (

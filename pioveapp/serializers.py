@@ -180,8 +180,15 @@ class BannerSerializer(AbsoluteImageMixin, serializers.ModelSerializer):
 class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserProfile
-        fields = ['phone', 'address', 'wilaya', 'is_b2b', 'company_name', 'nrc', 'nif', 'nrc_file', 'is_b2b_pending', 'loyalty_points']
-        read_only_fields = ['is_b2b', 'is_b2b_pending']
+        fields = [
+            'phone', 'address', 'wilaya', 'is_b2b', 'company_name', 'nrc', 'nif', 'nrc_file',
+            'is_b2b_pending', 'loyalty_points',
+            'is_djezzy_campus', 'djezzy_msisdn', 'djezzy_subscribed', 'djezzy_verified_at',
+        ]
+        read_only_fields = [
+            'is_b2b', 'is_b2b_pending',
+            'is_djezzy_campus', 'djezzy_msisdn', 'djezzy_subscribed', 'djezzy_verified_at',
+        ]
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -218,21 +225,95 @@ class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=6)
     password2 = serializers.CharField(write_only=True)
     phone = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    is_djezzy_campus = serializers.BooleanField(write_only=True, required=False, default=False)
 
     class Meta:
         model = User
-        fields = ['username', 'email', 'first_name', 'last_name', 'password', 'password2', 'phone']
+        fields = ['username', 'email', 'first_name', 'last_name', 'password', 'password2', 'phone', 'is_djezzy_campus']
 
     def validate(self, data):
         if data['password'] != data['password2']:
             raise serializers.ValidationError({'password': 'Les mots de passe ne correspondent pas.'})
+
+        if data.get('is_djezzy_campus'):
+            from .djezzy_service import normalize_msisdn, check_profile, DjezzyError
+            phone = (data.get('phone') or '').strip()
+            if not phone:
+                raise serializers.ValidationError({'phone': 'Le numéro de téléphone Djezzy Campus est obligatoire.'})
+            try:
+                msisdn = normalize_msisdn(phone)
+            except DjezzyError as exc:
+                raise serializers.ValidationError({'phone': str(exc)})
+
+            if UserProfile.objects.filter(djezzy_msisdn=msisdn, is_djezzy_campus=True).exists():
+                raise serializers.ValidationError({
+                    'phone': 'Un compte Djezzy Campus est déjà associé à ce numéro de téléphone.'
+                })
+
+            try:
+                res = check_profile(msisdn)
+            except DjezzyError as exc:
+                raise serializers.ValidationError({'djezzy_campus': str(exc)})
+
+            if not res.get('eligible'):
+                raise serializers.ValidationError({
+                    'phone': "Ce numéro de téléphone n'est pas inscrit au programme Djezzy Campus."
+                })
+            data['_djezzy_msisdn'] = msisdn
+
         return data
 
     def create(self, validated_data):
+        from django.utils import timezone
+        import logging
+        from .djezzy_service import subscribe_msisdn, DjezzyError
+
         phone = validated_data.pop('phone', '')
+        is_djezzy_campus = validated_data.pop('is_djezzy_campus', False)
+        djezzy_msisdn = validated_data.pop('_djezzy_msisdn', '')
         validated_data.pop('password2')
+
         user = User.objects.create_user(**validated_data)
-        UserProfile.objects.create(user=user, phone=phone)
+
+        djezzy_subscribed = False
+        verified_at = None
+        if is_djezzy_campus and djezzy_msisdn:
+            verified_at = timezone.now()
+            try:
+                sub_res = subscribe_msisdn(
+                    djezzy_msisdn,
+                    first_name=user.first_name,
+                    last_name=user.last_name,
+                    email=user.email,
+                )
+                djezzy_subscribed = bool(sub_res.get('subscribed'))
+            except DjezzyError as exc:
+                logging.getLogger('pioveapp').warning(
+                    'Djezzy subscription non-fatal error for %s: %s', djezzy_msisdn, exc
+                )
+
+        UserProfile.objects.create(
+            user=user,
+            phone=phone,
+            is_djezzy_campus=is_djezzy_campus,
+            djezzy_msisdn=djezzy_msisdn,
+            djezzy_subscribed=djezzy_subscribed,
+            djezzy_verified_at=verified_at,
+        )
+
+        if phone:
+            customer, _ = Customer.objects.get_or_create(
+                phone=phone,
+                defaults={
+                    'name': f"{user.first_name} {user.last_name}".strip() or user.username,
+                    'email': user.email,
+                    'is_djezzy_campus': is_djezzy_campus,
+                },
+            )
+            if is_djezzy_campus and not customer.is_djezzy_campus:
+                customer.is_djezzy_campus = True
+                customer.save(update_fields=['is_djezzy_campus'])
+
         return user
 
 
@@ -357,11 +438,11 @@ class OrderSerializer(serializers.ModelSerializer):
             'id', 'order_number', 'user', 'guest_name', 'guest_phone', 'guest_email',
             'shipping_address', 'wilaya', 'city',
             'delivery_company_name', 'delivery_type', 'delivery_cost',
-            'status', 'status_display', 'payment_method', 'total', 'notes',
+            'status', 'status_display', 'payment_method', 'total',
+            'discount_amount', 'djezzy_campus_discount', 'notes',
             'items', 'history', 'created_at',
-            'mylerz_barcode', 'mylerz_pickup_code', 'mylerz_status'
         ]
-        read_only_fields = ['user', 'status', 'total', 'created_at', 'delivery_cost', 'delivery_company_name', 'history', 'mylerz_barcode', 'mylerz_pickup_code', 'mylerz_status']
+        read_only_fields = ['user', 'status', 'total', 'discount_amount', 'djezzy_campus_discount', 'created_at', 'delivery_cost', 'delivery_company_name', 'history']
 
 
 class OrderCreateSerializer(serializers.Serializer):
@@ -527,6 +608,7 @@ class AdminOrderSerializer(serializers.ModelSerializer):
     customer_name = serializers.SerializerMethodField()
     is_blacklisted = serializers.SerializerMethodField()
     is_b2b = serializers.SerializerMethodField()
+    is_djezzy_campus = serializers.SerializerMethodField()
     source = serializers.SerializerMethodField()
     deleted_by_name = serializers.SerializerMethodField()
     boutique_name = serializers.SerializerMethodField()
@@ -540,13 +622,12 @@ class AdminOrderSerializer(serializers.ModelSerializer):
             'shipping_address', 'wilaya', 'city',
             'delivery_company_name', 'delivery_type', 'delivery_cost',
             'status', 'status_display', 'payment_status', 'payment_method', 'total', 'notes', 'source',
-            'items', 'history', 'created_at', 'updated_at', 'is_blacklisted', 'is_b2b', 'customer',
-            'mylerz_barcode', 'mylerz_pickup_code', 'mylerz_status',
+            'items', 'history', 'created_at', 'updated_at', 'is_blacklisted', 'is_b2b', 'is_djezzy_campus', 'customer',
             'is_deleted', 'deleted_at', 'deleted_by_name',
             'boutique', 'boutique_status', 'boutique_transferred_at', 'boutique_name',
-            'discount_amount', 'coupon_code',
+            'discount_amount', 'djezzy_campus_discount', 'coupon_code',
         ]
-        read_only_fields = ['user', 'total', 'created_at', 'updated_at', 'items', 'history', 'delivery_cost', 'delivery_company_name', 'is_blacklisted', 'is_b2b', 'mylerz_barcode', 'mylerz_pickup_code', 'mylerz_status', 'is_deleted', 'deleted_at', 'deleted_by_name', 'boutique_name', 'boutique_transferred_at', 'discount_amount', 'coupon_code']
+        read_only_fields = ['user', 'total', 'created_at', 'updated_at', 'items', 'history', 'delivery_cost', 'delivery_company_name', 'is_blacklisted', 'is_b2b', 'is_djezzy_campus', 'is_deleted', 'deleted_at', 'deleted_by_name', 'boutique_name', 'boutique_transferred_at', 'discount_amount', 'djezzy_campus_discount', 'coupon_code']
 
     def get_customer_name(self, obj):
         if obj.user:
@@ -562,6 +643,15 @@ class AdminOrderSerializer(serializers.ModelSerializer):
         if obj.customer and obj.customer.is_b2b:
             return True
         if obj.user and hasattr(obj.user, 'profile') and obj.user.profile.is_b2b:
+            return True
+        return False
+
+    def get_is_djezzy_campus(self, obj):
+        if obj.djezzy_campus_discount and obj.djezzy_campus_discount > 0:
+            return True
+        if obj.user and hasattr(obj.user, 'profile') and obj.user.profile.is_djezzy_campus:
+            return True
+        if obj.customer and obj.customer.is_djezzy_campus:
             return True
         return False
 
@@ -652,4 +742,4 @@ class CustomerSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Customer
-        fields = ['id', 'name', 'phone', 'email', 'is_blacklisted', 'is_b2b', 'is_newsletter', 'total_orders', 'total_spent', 'created_at', 'updated_at']
+        fields = ['id', 'name', 'phone', 'email', 'is_blacklisted', 'is_b2b', 'is_djezzy_campus', 'is_newsletter', 'total_orders', 'total_spent', 'created_at', 'updated_at']

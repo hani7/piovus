@@ -229,6 +229,39 @@ class B2BRegisterView(generics.CreateAPIView):
 
 from django.core.cache import cache
 
+def _resolve_login_user(identifier, password):
+    """Authenticate by username, email, or phone/Djezzy MSISDN."""
+    if not identifier or not password:
+        return None
+    user = authenticate(username=identifier, password=password)
+    if user:
+        return user
+
+    from django.db.models import Q
+    ident = identifier.strip()
+    candidates = list(User.objects.filter(email__iexact=ident)[:5])
+
+    # Try matching phone / normalized Djezzy MSISDN
+    try:
+        from .djezzy_service import normalize_msisdn, DjezzyError
+        msisdn = normalize_msisdn(ident)
+        local_phone = f'0{msisdn[3:]}' if msisdn.startswith('213') else ident
+        phone_profiles = UserProfile.objects.select_related('user').filter(
+            Q(djezzy_msisdn=msisdn) | Q(phone=ident) | Q(phone=local_phone) | Q(phone=msisdn)
+        )[:5]
+    except DjezzyError:
+        phone_profiles = UserProfile.objects.select_related('user').filter(phone=ident)[:5]
+
+    for prof in phone_profiles:
+        if prof.user not in candidates:
+            candidates.append(prof.user)
+
+    for candidate in candidates:
+        if candidate.check_password(password):
+            return candidate
+    return None
+
+
 class LoginView(APIView):
     permission_classes = [AllowAny]
     throttle_scope = 'auth'
@@ -236,7 +269,7 @@ class LoginView(APIView):
     def post(self, request):
         username = request.data.get('username')
         password = request.data.get('password')
-        user = authenticate(username=username, password=password)
+        user = _resolve_login_user(username, password)
         if user:
             if user.groups.filter(name='boutique').exists():
                 return Response({'error': 'Accès interdit. Veuillez utiliser le portail Boutique (/boutique/login).'}, status=status.HTTP_403_FORBIDDEN)
@@ -461,12 +494,153 @@ class PasswordChangeView(APIView):
         return Response({'message': 'Mot de passe modifi├® avec succ├¿s.'})
 
 
+class DjezzyCampusCheckView(APIView):
+    permission_classes = [AllowAny]
+    throttle_scope = 'auth'
+
+    def post(self, request):
+        from .djezzy_service import check_profile, DjezzyConfigError, DjezzyError
+        phone = (request.data.get('phone') or '').strip()
+        if not phone:
+            return Response({'error': 'Numéro de téléphone requis.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            res = check_profile(phone)
+        except DjezzyConfigError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except DjezzyError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        already_registered = UserProfile.objects.filter(
+            djezzy_msisdn=res['msisdn'], is_djezzy_campus=True
+        ).exists()
+        discount_pct = float(getattr(settings, 'DJEZZY_DISCOUNT_PERCENT', '10') or '10')
+        return Response({
+            'msisdn': res['msisdn'],
+            'eligible': res['eligible'],
+            'already_registered': already_registered,
+            'discount_percent': discount_pct,
+        })
+
+
+class DjezzyCampusVerifyAccountView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from .djezzy_service import check_profile, subscribe_msisdn, DjezzyConfigError, DjezzyError
+        import logging
+
+        user = request.user
+        profile = getattr(user, 'profile', None)
+        if not profile:
+            profile = UserProfile.objects.create(user=user)
+
+        if profile.is_b2b or profile.is_b2b_pending:
+            return Response(
+                {'error': "Les comptes B2B ne sont pas éligibles à l'offre Djezzy Campus."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        phone = (request.data.get('phone') or profile.phone or '').strip()
+        if not phone:
+            return Response({'error': 'Numéro de téléphone requis.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            res = check_profile(phone)
+        except DjezzyConfigError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except DjezzyError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        msisdn = res['msisdn']
+        if not res['eligible']:
+            return Response(
+                {'error': "Ce numéro de téléphone n'est pas inscrit au programme Djezzy Campus."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if UserProfile.objects.filter(djezzy_msisdn=msisdn, is_djezzy_campus=True).exclude(user=user).exists():
+            return Response(
+                {'error': 'Ce numéro Djezzy Campus est déjà lié à un autre compte.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        subscribed = profile.djezzy_subscribed
+        if not subscribed:
+            try:
+                sub_res = subscribe_msisdn(
+                    msisdn,
+                    first_name=user.first_name,
+                    last_name=user.last_name,
+                    email=user.email,
+                )
+                subscribed = bool(sub_res.get('subscribed'))
+            except DjezzyError as exc:
+                logging.getLogger('pioveapp').warning(
+                    'Djezzy subscription non-fatal error for %s: %s', msisdn, exc
+                )
+
+        if not profile.phone or request.data.get('phone'):
+            profile.phone = phone
+        profile.is_djezzy_campus = True
+        profile.djezzy_msisdn = msisdn
+        profile.djezzy_subscribed = subscribed
+        profile.djezzy_verified_at = timezone.now()
+        profile.save()
+
+        customer, _ = Customer.objects.get_or_create(
+            phone=profile.phone,
+            defaults={
+                'name': user.get_full_name() or user.username,
+                'email': user.email,
+                'is_djezzy_campus': True,
+            },
+        )
+        if not customer.is_djezzy_campus:
+            customer.is_djezzy_campus = True
+            customer.save(update_fields=['is_djezzy_campus'])
+
+        return Response({'user': UserSerializer(user).data})
+
+
 
 # ÔöÇÔöÇÔöÇ Orders ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+def _calculate_coupon_discount(coupon, cart_total, cart_items):
+    """Compute coupon discount authoritatively from cart_total and cart_items [{price, quantity}]."""
+    discount_amount = Decimal('0')
+    if coupon.discount_type == 'percentage':
+        discount_amount = (cart_total * coupon.discount_value) / Decimal('100')
+    elif coupon.discount_type == 'fixed':
+        discount_amount = coupon.discount_value
+    elif coupon.discount_type == 'bogo':
+        if not coupon.buy_quantity or not coupon.get_quantity:
+            raise ValueError('Configuration BOGO invalide sur ce code.')
+        total_items_count = sum(int(item.get('quantity', 1)) for item in cart_items)
+        if total_items_count >= coupon.buy_quantity:
+            flat_prices = []
+            for item in cart_items:
+                price = Decimal(str(item.get('price', 0)))
+                qty = int(item.get('quantity', 1))
+                flat_prices.extend([price] * qty)
+            flat_prices.sort()
+            free_items_allowed = (total_items_count // coupon.buy_quantity) * coupon.get_quantity
+            free_items_to_give = min(free_items_allowed, len(flat_prices))
+            discount_amount = sum(flat_prices[:free_items_to_give], Decimal('0'))
+    return min(discount_amount, cart_total).quantize(Decimal('0.01'))
+
+
 class ApplyCouponView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
+        user = getattr(request, 'user', None)
+        if user and user.is_authenticated:
+            profile = getattr(user, 'profile', None)
+            if profile and not profile.is_b2b and profile.is_djezzy_campus:
+                return Response(
+                    {'error': "Votre compte Djezzy Campus bénéficie déjà d'une remise automatique de 10% (non cumulable avec un code promo)."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
         code = request.data.get('code')
         cart_total = request.data.get('cart_total')
         cart_items = request.data.get('cart_items', [])  # needed for BOGO
@@ -490,45 +664,10 @@ class ApplyCouponView(APIView):
         if coupon.min_order_value and cart_total < coupon.min_order_value:
             return Response({'error': f'Ce code n├®cessite un minimum d\'achat de {coupon.min_order_value} DA.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        discount_amount = Decimal('0')
-
-        if coupon.discount_type == 'percentage':
-            discount_amount = (cart_total * coupon.discount_value) / Decimal('100')
-        elif coupon.discount_type == 'fixed':
-            discount_amount = coupon.discount_value
-        elif coupon.discount_type == 'bogo':
-            # BOGO logic: Achetez buy_quantity, Obtenez get_quantity gratuits.
-            # On simplifie en supposant que l'article le moins cher est offert,
-            # ou on donne une remise fixe. L'impl├®mentation compl├¿te n├®cessite d'analyser cart_items.
-            # For this simple pass, let's just sort cart items by price asc and offer the cheapest ones
-            # proportional to buy_quantity/get_quantity.
-            if not coupon.buy_quantity or not coupon.get_quantity:
-                return Response({'error': 'Configuration BOGO invalide sur ce code.'}, status=status.HTTP_400_BAD_REQUEST)
-            
-            # Count total eligible items in cart (assuming all products eligible)
-            total_items_count = sum(int(item.get('quantity', 1)) for item in cart_items)
-            if total_items_count >= coupon.buy_quantity:
-                # Find the cheapest items
-                flat_prices = []
-                for item in cart_items:
-                    price = Decimal(str(item.get('price', 0)))
-                    qty = int(item.get('quantity', 1))
-                    flat_prices.extend([price] * qty)
-                flat_prices.sort() # lowest first
-                
-                # How many sets of (buy+get) do we have? Actually, if you buy X, you get Y. 
-                # Meaning for every X paid, you can get Y free.
-                sets_count = total_items_count // (coupon.buy_quantity + coupon.get_quantity)
-                # Or simply: if you have at least buy_quantity, you get get_quantity items for free.
-                free_items_allowed = (total_items_count // coupon.buy_quantity) * coupon.get_quantity
-                
-                # We can only give away as many free items as they actually have in cart
-                free_items_to_give = min(free_items_allowed, len(flat_prices))
-                
-                discount_amount = sum(flat_prices[:free_items_to_give])
-
-        # Ensure discount doesn't exceed cart total
-        discount_amount = min(discount_amount, cart_total)
+        try:
+            discount_amount = _calculate_coupon_discount(coupon, cart_total, cart_items)
+        except ValueError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response({
             'success': True,
@@ -564,20 +703,31 @@ class OrderViewSet(viewsets.ModelViewSet):
         items_data = data.pop('items')
         payment_method = data.pop('payment_method', 'cash')
         coupon_id = data.pop('coupon_id', None)
-        discount_amount = data.pop('discount_amount', 0)
+        data.pop('discount_amount', 0)  # Never trust client-supplied discount amount
+        coupon = None
+
+        is_b2b_user = bool(
+            request.user and request.user.is_authenticated
+            and hasattr(request.user, 'profile') and request.user.profile.is_b2b
+        )
+        is_djezzy_campus = bool(
+            request.user and request.user.is_authenticated
+            and not is_b2b_user
+            and getattr(getattr(request.user, 'profile', None), 'is_djezzy_campus', False)
+        )
 
         if coupon_id:
+            if is_djezzy_campus:
+                return Response(
+                    {'error': 'La remise Djezzy Campus (-10%) est automatique et non cumulable avec un code promo.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             try:
                 coupon = Coupon.objects.get(pk=coupon_id)
             except Coupon.DoesNotExist:
                 return Response({'error': 'Ce code promo est invalide.'}, status=status.HTTP_400_BAD_REQUEST)
             if not coupon.is_valid():
                 return Response({'error': 'Ce code promo est expiré ou inactif.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        is_b2b_user = bool(
-            request.user and request.user.is_authenticated
-            and hasattr(request.user, 'profile') and request.user.profile.is_b2b
-        )
         priced_items = []
         total = 0
         active_field = 'is_b2b_active' if is_b2b_user else 'is_active'
@@ -627,6 +777,29 @@ class OrderViewSet(viewsets.ModelViewSet):
                 'minimum_order_amount': B2B_MINIMUM_ORDER_AMOUNT,
             }, status=status.HTTP_400_BAD_REQUEST)
 
+        products_subtotal = Decimal(str(total)).quantize(Decimal('0.01'))
+        djezzy_campus_discount = Decimal('0')
+        discount_amount = Decimal('0')
+
+        if is_djezzy_campus:
+            discount_pct = Decimal(str(getattr(settings, 'DJEZZY_DISCOUNT_PERCENT', '10') or '10'))
+            djezzy_campus_discount = (products_subtotal * discount_pct / Decimal('100')).quantize(Decimal('0.01'))
+            discount_amount = min(products_subtotal, djezzy_campus_discount)
+        elif coupon:
+            if coupon.min_order_value and products_subtotal < coupon.min_order_value:
+                return Response(
+                    {'error': f'Ce code nécessite un minimum d\'achat de {coupon.min_order_value} DA.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            try:
+                discount_amount = _calculate_coupon_discount(
+                    coupon,
+                    products_subtotal,
+                    [{'price': p_price, 'quantity': p_qty} for _, _, p_price, p_qty, _ in priced_items],
+                )
+            except ValueError as exc:
+                return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
         # Calculate delivery cost
         delivery_company_id = data.pop('delivery_company_id', None)
         delivery_cost = 0
@@ -656,9 +829,14 @@ class OrderViewSet(viewsets.ModelViewSet):
                 customer_name = request.user.get_full_name() or request.user.username
             customer_obj, created = Customer.objects.get_or_create(
                 phone=phone,
-                defaults={'name': customer_name, 'email': data.get('guest_email', ''), 'is_b2b': is_b2b_user}
+                defaults={
+                    'name': customer_name,
+                    'email': data.get('guest_email', ''),
+                    'is_b2b': is_b2b_user,
+                    'is_djezzy_campus': is_djezzy_campus,
+                }
             )
-            # Update name/email/is_b2b
+            # Update name/email/is_b2b/is_djezzy_campus
             changed_fields = []
             if not customer_obj.name and customer_name:
                 customer_obj.name = customer_name
@@ -666,6 +844,9 @@ class OrderViewSet(viewsets.ModelViewSet):
             if is_b2b_user and not customer_obj.is_b2b:
                 customer_obj.is_b2b = True
                 changed_fields.append('is_b2b')
+            if is_djezzy_campus and not customer_obj.is_djezzy_campus:
+                customer_obj.is_djezzy_campus = True
+                changed_fields.append('is_djezzy_campus')
             if changed_fields:
                 customer_obj.save(update_fields=changed_fields)
 
@@ -678,6 +859,7 @@ class OrderViewSet(viewsets.ModelViewSet):
             payment_method=payment_method,
             coupon_id=coupon_id,
             discount_amount=discount_amount,
+            djezzy_campus_discount=djezzy_campus_discount,
             b2b_order_number=Order.next_b2b_order_number() if is_b2b_user else None,
             **data
         )
@@ -1219,36 +1401,6 @@ class AdminOrderViewSet(viewsets.ModelViewSet):
             ).start()
 
 
-            # --- MYLERZ AUTO-SHIP ---
-            if updated_instance.status == 'confirmed' and not updated_instance.mylerz_barcode:
-                from . import mylerz_service
-                def async_mylerz_ship(order_id):
-                    try:
-                        from .models import Order, OrderStatusHistory
-                        o = Order.objects.get(id=order_id)
-                        res = mylerz_service.create_shipment(o)
-                        if res.get('success'):
-                            o.mylerz_barcode = res.get('barcode') or ''
-                            o.mylerz_pickup_code = res.get('pickup_code') or ''
-                            o.mylerz_status = 'Shipment Created'
-                            o.save(update_fields=['mylerz_barcode', 'mylerz_pickup_code', 'mylerz_status'])
-                            OrderStatusHistory.objects.create(
-                                order=o,
-                                status=o.status,
-                                notes=f"Colis Mylerz g├®n├®r├® auto. Barcode: {o.mylerz_barcode}"
-                            )
-                        else:
-                            msg = res.get('message', 'Erreur inconnue')
-                            OrderStatusHistory.objects.create(
-                                order=o,
-                                status=o.status,
-                                notes=f"├ëchec de cr├®ation du colis Mylerz : {msg}"
-                            )
-                    except Exception as e:
-                        pass
-                import threading
-                threading.Thread(target=async_mylerz_ship, args=(updated_instance.id,)).start()
-
         from .models import UserActivityLog
         UserActivityLog.objects.create(
             user=self.request.user,
@@ -1374,448 +1526,6 @@ class AdminOrderViewSet(viewsets.ModelViewSet):
             logger.error(f'edit_order error: {traceback.format_exc()}')
             return Response({'detail': str(e)}, status=500)
 
-    @action(detail=True, methods=['get'])
-    def mylerz_ship_debug(self, request, pk=None):
-        """Debug: build the Mylerz payload for a real order WITHOUT sending it."""
-        order = self.get_object()
-        from . import mylerz_service
-        import datetime
-        try:
-            # Reproduce create_shipment payload building logic
-            items_summary = ', '.join(
-                f"{item.product_name} x{item.quantity}" for item in order.items.all()
-            ) or f"Commande #{order.id}"
-
-            customer_name, mobile_no, customer_email = '', '', ''
-            if order.customer:
-                customer_name = order.customer.name or ''
-                mobile_no = order.customer.phone or ''
-                customer_email = order.customer.email or ''
-            if order.user:
-                if not customer_name:
-                    customer_name = order.user.get_full_name() or order.user.username or ''
-                if not customer_email:
-                    customer_email = order.user.email or ''
-                if not mobile_no:
-                    try: mobile_no = order.user.profile.phone or ''
-                    except: mobile_no = ''
-            customer_name = customer_name or getattr(order, 'guest_name', '') or 'Client'
-            mobile_no = mobile_no or getattr(order, 'guest_phone', '') or ''
-            customer_email = customer_email or getattr(order, 'guest_email', '') or ''
-
-            payment_type = 'PP' if order.payment_method == 'cib' else 'COD'
-            cod_value = 0.0 if order.payment_method == 'cib' else float(order.total)
-
-            raw_wilaya = (getattr(order, 'wilaya', None) or '').strip()
-            wilaya_normalized = mylerz_service.normalize_wilaya(raw_wilaya)
-            # Safety: ensure wilaya_normalized is a known Mylerz city (mirrors create_shipment logic)
-            if wilaya_normalized not in mylerz_service.WILAYA_LIST:
-                import unicodedata
-                key_s = ''.join(c for c in unicodedata.normalize('NFD', wilaya_normalized.lower()) if unicodedata.category(c) != 'Mn')
-                for w in mylerz_service.WILAYA_LIST:
-                    w_s = ''.join(c for c in unicodedata.normalize('NFD', w.lower()) if unicodedata.category(c) != 'Mn')
-                    if key_s in w_s or w_s in key_s:
-                        wilaya_normalized = w
-                        break
-            commune = (getattr(order, 'city', None) or '').strip()
-            city = wilaya_normalized                  # toujours la wilaya — Mylerz la reconnaît
-            neighborhood = commune if commune else ''  # commune saisie ou vide (pas de fallback)
-            district_val = wilaya_normalized
-            street = getattr(order, 'shipping_address', None) or commune or wilaya_normalized
-
-            total_weight = 0.0
-            for item in order.items.all():
-                try:
-                    w = float(getattr(item.product, 'weight_box', None) or 0)
-                except: w = 0.0
-                if w <= 0: w = 0.1
-                total_weight += w * item.quantity
-            if total_weight < 0.1: total_weight = 0.5
-
-            warehouse = mylerz_service._cfg_warehouse()
-            payload = {
-                "PickupDueDate": (datetime.datetime.now() + datetime.timedelta(days=1)).isoformat(),
-                "Package_Serial": str(order.id),
-                "Description": items_summary[:200],
-                "Total_Weight": round(total_weight, 2),
-                "Service_Type": "DTD",
-                "Service": "ND",
-                "Service_Category": "Delivery",
-                "Payment_Type": payment_type,
-                "COD_Value": cod_value,
-                "Pieces": [{"pieceNo": 1, "Weight": round(total_weight, 2)}],
-                "Customer_Name": customer_name,
-                "Customer_Email": customer_email,
-                "Mobile_No": mobile_no,
-                "Street": street,
-                "City": city,
-                "Neighborhood": neighborhood,
-                "District": district_val,
-                "Address_Category": "H",
-                "Special_Notes": getattr(order, 'notes', '') or '',
-                "Reference": str(order.id),
-                "AllowToOpenPackage": True,
-                "ValueOfGoods": float(order.total),
-                "Country": "DZ",
-            }
-            if warehouse:
-                payload["WarehouseName"] = warehouse
-            return Response({
-                'order_id': order.id,
-                'mylerz_barcode_already_set': bool(order.mylerz_barcode),
-                'mylerz_barcode': order.mylerz_barcode,
-                'payload': payload,
-                'warehouse': warehouse,
-            })
-        except Exception as e:
-            import traceback
-            return Response({'error': str(e), 'traceback': traceback.format_exc()}, status=500)
-
-    @action(detail=False, methods=['get'])
-    def mylerz_test(self, request):
-        """Diagnostic: test Mylerz auth + test AddOrders with minimal payload."""
-        import requests as req_lib
-        import datetime
-        from . import mylerz_service
-        result = {
-            'username': mylerz_service.MYLERZ_USERNAME or '(vide)',
-            'password_set': bool(mylerz_service.MYLERZ_PASSWORD),
-            'warehouse': mylerz_service.MYLERZ_WAREHOUSE,
-            'base_url': mylerz_service.MYLERZ_BASE_URL,
-        }
-        # Step 1: Auth
-        token = None
-        try:
-            token = mylerz_service.get_mylerz_token()
-            result['auth'] = 'OK'
-        except Exception as e:
-            result['auth'] = f'FAILED: {e}'
-            return Response(result)
-
-        # Step 2: Test AddOrders with minimal payload
-        headers = {
-            'Authorization': f'Bearer {token}',
-            'Content-Type': 'application/json',
-        }
-        test_payload = [{
-            "PickupDueDate": (datetime.datetime.now() + datetime.timedelta(days=1)).isoformat(),
-            "Package_Serial": "DIAG-TEST-001",
-            "Description": "Test diagnostic",
-            "Total_Weight": 0.5,
-            "Service_Type": "DTD",
-            "Service": "ND",
-            "Service_Category": "Delivery",
-            "Payment_Type": "COD",
-            "COD_Value": 500.0,
-            "Pieces": [{"pieceNo": 1, "Weight": 0.5}],
-            "Customer_Name": "Test Client",
-            "Customer_Email": "test@piovecosmetics.dz",
-            "Mobile_No": "0770000000",
-            "Street": "Rue test Alger",
-            "City": "Alger",
-            "Neighborhood": "Alger Centre",
-            "District": "Alger Centre",
-            "Address_Category": "H",
-            "Special_Notes": "",
-            "Reference": "DIAG-001",
-            "WarehouseName": mylerz_service.MYLERZ_WAREHOUSE,
-            "AllowToOpenPackage": True,
-            "ValueOfGoods": 500.0,
-            "Country": "DZ",
-        }]
-        try:
-            resp = req_lib.post(
-                f"{mylerz_service.MYLERZ_BASE_URL}/api/Orders/AddOrders",
-                json=test_payload,
-                headers=headers,
-                timeout=20,
-            )
-            try:
-                result['addorders_status'] = resp.status_code
-                result['addorders_response'] = resp.json()
-            except Exception:
-                result['addorders_status'] = resp.status_code
-                result['addorders_response_raw'] = resp.text[:500]
-        except Exception as e:
-            result['addorders_error'] = str(e)
-        return Response(result)
-
-    @action(detail=True, methods=['post'])
-    def mylerz_ship(self, request, pk=None):
-        order = self.get_object()
-        if order.mylerz_barcode:
-            return Response({'error': 'Ce colis a d├®j├á un code-barres Mylerz.'}, status=400)
-        from . import mylerz_service
-        try:
-            res = mylerz_service.create_shipment(order)
-        except Exception as e:
-            import traceback
-            import logging
-            logger = logging.getLogger(__name__)
-            logger.error(f"mylerz_ship exception for order #{order.id}: {traceback.format_exc()}")
-            return Response({'success': False, 'message': f'Erreur serveur Mylerz: {e}'}, status=400)
-        if res.get('success'):
-            order.mylerz_barcode = res.get('barcode') or ''
-            order.mylerz_pickup_code = res.get('pickup_code') or ''
-            order.mylerz_status = 'Shipment Created'
-            order.save(update_fields=['mylerz_barcode', 'mylerz_pickup_code', 'mylerz_status'])
-            OrderStatusHistory.objects.create(
-                order=order,
-                status=order.status,
-                notes=f"Colis Mylerz g├®n├®r├® manuellement. Barcode: {order.mylerz_barcode}"
-            )
-            return Response(res)
-        return Response(res, status=400)
-
-    @action(detail=True, methods=['get'])
-    def mylerz_track(self, request, pk=None):
-        order = self.get_object()
-        if not order.mylerz_barcode:
-            return Response({'error': 'Aucun code-barres Mylerz pour cette commande.'}, status=400)
-        from . import mylerz_service
-        import logging
-        _logger = logging.getLogger(__name__)
-
-        # ── Mapping statut Mylerz Algeria → statut Piové ──────────────────
-        # Vrais StatusEnName depuis TrackLog (vérifiés via API réelle)
-        MYLERZ_TO_PIOVE = {
-            # Création / attente ramassage
-            'data uploaded':                        'confirmed',
-            'shipment created':                     'confirmed',
-            'ready for pickup':                     'confirmed',
-            'ready in pickup':                      'confirmed',
-            'ready in picking':                     'confirmed',
-            # En transit / en livraison
-            'in transit to destination hub':        'shipped',
-            'received at destination hub':          'shipped',
-            'received in hub in shuttling':         'shipped',
-            'received in hub':                      'shipped',
-            'received by myler in forward delivery':'shipped',
-            'ready in forward delivery':            'shipped',
-            'forward delivery':                     'shipped',
-            'out for delivery':                     'shipped',
-            'shuttling':                            'shipped',
-            'dispatched':                           'shipped',
-            'picked up':                            'shipped',
-            'in transit':                           'shipped',
-            # Livré
-            'delivered':                            'fulfilled',
-            'delivered in forward delivery':        'fulfilled',
-            'delivery confirmed':                   'fulfilled',
-            'shipment delivered':                   'fulfilled',
-            # Retourné
-            'returned':                             'returned',
-            'return to shipper':                    'returned',
-            'returned to shipper':                  'returned',
-            'reverse delivery':                     'returned',
-            'reverse in transit':                   'returned',
-            'return initiated':                     'returned',
-            # Annulé
-            'cancelled':                            'cancelled',
-            'cancel':                               'cancelled',
-            'shipment cancelled':                   'cancelled',
-        }
-
-        res = mylerz_service.track_shipment(order.mylerz_barcode)
-        _logger.info(f"mylerz_track raw response for #{order.id}: {res}")
-
-        if res.get('success'):
-            tracking = res.get('tracking', [])
-            _logger.info(f"mylerz_track tracking list for #{order.id}: {tracking}")
-
-            if tracking:
-                # ── Extraire le statut depuis tous les champs possibles Mylerz ──
-                first = tracking[0]
-                _logger.info(f"mylerz_track first event keys: {list(first.keys()) if isinstance(first, dict) else first}")
-
-                new_mylerz_status = (
-                    first.get('Status') or
-                    first.get('status') or
-                    first.get('PackageStatus') or
-                    first.get('packageStatus') or
-                    first.get('CurrentStatus') or
-                    first.get('currentStatus') or
-                    first.get('StatusDescription') or
-                    first.get('statusDescription') or
-                    first.get('EventStatus') or
-                    first.get('eventStatus') or
-                    ''
-                )
-
-                # Si la réponse est une liste d'événements imbriqués (Events[])
-                if not new_mylerz_status and isinstance(first, dict):
-                    events = first.get('Events') or first.get('events') or first.get('TrackingHistory') or []
-                    if events and isinstance(events, list):
-                        ev0 = events[0]
-                        new_mylerz_status = (
-                            ev0.get('Status') or ev0.get('status') or
-                            ev0.get('EventStatus') or ev0.get('eventStatus') or ''
-                        )
-
-                _logger.info(f"mylerz_track extracted status for #{order.id}: '{new_mylerz_status}'")
-
-                # Mettre à jour mylerz_status dans la DB
-                if new_mylerz_status and order.mylerz_status != new_mylerz_status:
-                    order.mylerz_status = new_mylerz_status
-                    order.save(update_fields=['mylerz_status'])
-
-                # Mapper vers statut Piové
-                mapped = MYLERZ_TO_PIOVE.get(new_mylerz_status.lower().strip())
-                if not mapped:
-                    # Essai partiel (ex: "Ready In Forward Delivery" vs "Ready in Forward delivery")
-                    sl = new_mylerz_status.lower()
-                    for key, val in MYLERZ_TO_PIOVE.items():
-                        if key in sl or sl in key:
-                            mapped = val
-                            break
-
-                if mapped and order.status != mapped:
-                    old_status = order.status
-                    order.status = mapped
-                    order.save(update_fields=['status'])
-                    OrderStatusHistory.objects.create(
-                        order=order,
-                        status=mapped,
-                        notes=f"Statut mis à jour via Mylerz : {new_mylerz_status}"
-                    )
-                    _logger.info(f"Order #{order.id}: {old_status} → {mapped} (Mylerz: {new_mylerz_status})")
-
-        return Response({
-            **res,
-            'piove_status': order.status,
-            'mylerz_status': order.mylerz_status,
-        })
-
-    @action(detail=True, methods=['get'])
-    def mylerz_track_debug(self, request, pk=None):
-        """Debug: retourne la réponse brute Mylerz TrackPackages pour ce colis."""
-        order = self.get_object()
-        if not order.mylerz_barcode:
-            return Response({'error': 'Pas de barcode Mylerz.'}, status=400)
-
-        import requests as req_lib
-        from . import mylerz_service
-
-        payload = [{"Barcode": order.mylerz_barcode}]
-        try:
-            token = mylerz_service.get_mylerz_token()
-            headers = {
-                'Authorization': f'Bearer {token}',
-                'Content-Type': 'application/json',
-            }
-            resp = req_lib.post(
-                f"{mylerz_service.MYLERZ_BASE_URL}/api/packages/TrackPackages",
-                json=payload,
-                headers=headers,
-                timeout=20,
-            )
-            return Response({
-                'barcode': order.mylerz_barcode,
-                'http_status': resp.status_code,
-                'raw_json': resp.json() if resp.headers.get('content-type', '').startswith('application/json') else None,
-                'raw_text': resp.text[:3000],
-                'payload_sent': payload,
-            })
-        except Exception as e:
-            import traceback
-            return Response({'error': str(e), 'traceback': traceback.format_exc()}, status=500)
-
-
-    @action(detail=True, methods=['post'])
-    def mylerz_cancel(self, request, pk=None):
-        order = self.get_object()
-        if not order.mylerz_barcode:
-            return Response({'error': 'Aucun code-barres Mylerz pour cette commande.'}, status=400)
-        from . import mylerz_service
-        res = mylerz_service.cancel_shipment(order.mylerz_barcode)
-        if res.get('success'):
-            order.mylerz_status = 'Cancelled on Mylerz'
-            order.save(update_fields=['mylerz_status'])
-            OrderStatusHistory.objects.create(
-                order=order,
-                status=order.status,
-                notes=f"Envoi Mylerz annul├®."
-            )
-            return Response(res)
-        return Response(res, status=400)
-
-    @action(detail=False, methods=['post'])
-    def bulk_mylerz_ship(self, request):
-        try:
-            ids = request.data.get('ids', [])
-            if not ids:
-                return Response({'error': 'Aucun ID fourni.'}, status=400)
-            from . import mylerz_service
-            # Check credentials first
-            if not mylerz_service.MYLERZ_USERNAME or not mylerz_service.MYLERZ_PASSWORD:
-                return Response({'error': 'Credentials Mylerz non configur├®s sur le serveur (MYLERZ_USERNAME / MYLERZ_PASSWORD manquants dans le .env).'}, status=400)
-            orders = Order.objects.filter(id__in=ids)
-            results = []
-            for order in orders:
-                if order.mylerz_barcode:
-                    results.append({'id': order.id, 'success': False, 'error': 'D├®j├á envoy├®', 'message': 'D├®j├á envoy├®'})
-                    continue
-                try:
-                    res = mylerz_service.create_shipment(order)
-                except Exception as e:
-                    results.append({'id': order.id, 'success': False, 'message': str(e)})
-                    continue
-                if res.get('success'):
-                    order.mylerz_barcode = res.get('barcode') or ''
-                    order.mylerz_pickup_code = res.get('pickup_code') or ''
-                    order.mylerz_status = 'Shipment Created'
-                    order.save(update_fields=['mylerz_barcode', 'mylerz_pickup_code', 'mylerz_status'])
-                    OrderStatusHistory.objects.create(
-                        order=order, status=order.status,
-                        notes=f"Colis Mylerz g├®n├®r├® en masse. Barcode: {order.mylerz_barcode}"
-                    )
-                res['id'] = order.id
-                results.append(res)
-            return Response({'results': results})
-        except Exception as e:
-            import traceback
-            tb = traceback.format_exc()
-            return Response({'error': f"CRASH: {str(e)}\n\n{tb}"}, status=400)
-    @action(detail=False, methods=['post'])
-    def bulk_mylerz_track(self, request):
-        ids = request.data.get('ids', [])
-        if not ids:
-            return Response({'error': 'Aucun ID fourni.'}, status=400)
-        orders = Order.objects.filter(id__in=ids).exclude(mylerz_barcode='')
-        from . import mylerz_service
-        updated = 0
-        for order in orders:
-            res = mylerz_service.track_shipment(order.mylerz_barcode)
-            if res.get('success'):
-                tracking = res.get('tracking', [])
-                if tracking:
-                    latest = tracking[0]
-                    new_status = latest.get('Status') or latest.get('status')
-                    if new_status and order.mylerz_status != new_status:
-                        order.mylerz_status = new_status
-                        order.save(update_fields=['mylerz_status'])
-                        updated += 1
-        return Response({'success': True, 'updated': updated})
-
-    @action(detail=False, methods=['post'])
-    def bulk_mylerz_cancel(self, request):
-        ids = request.data.get('ids', [])
-        if not ids:
-            return Response({'error': 'Aucun ID fourni.'}, status=400)
-        orders = Order.objects.filter(id__in=ids).exclude(mylerz_barcode='')
-        from . import mylerz_service
-        results = []
-        for order in orders:
-            res = mylerz_service.cancel_shipment(order.mylerz_barcode)
-            if res.get('success'):
-                order.mylerz_status = 'Cancelled on Mylerz'
-                order.save(update_fields=['mylerz_status'])
-                OrderStatusHistory.objects.create(order=order, status=order.status, notes="Envoi Mylerz annul├® (en masse).")
-            res['id'] = order.id
-            results.append(res)
-        return Response({'results': results})
-
-    @action(detail=False, methods=['get'])
     def unviewed_counts(self, request):
         from django.db.models import Q
         unviewed_orders = Order.objects.filter(is_viewed=False, is_deleted=False)
@@ -1888,36 +1598,6 @@ class AdminOrderViewSet(viewsets.ModelViewSet):
                     notes="Statut modifi├® en masse."
                 )
                 handle_loyalty_points(order, old_status, new_status)
-                
-                # --- MYLERZ AUTO-SHIP ---
-                if new_status == 'confirmed' and not order.mylerz_barcode:
-                    from . import mylerz_service
-                    def async_mylerz_ship(order_id):
-                        try:
-                            from .models import Order, OrderStatusHistory
-                            o = Order.objects.get(id=order_id)
-                            res = mylerz_service.create_shipment(o)
-                            if res.get('success'):
-                                o.mylerz_barcode = res.get('barcode') or ''
-                                o.mylerz_pickup_code = res.get('pickup_code') or ''
-                                o.mylerz_status = 'Shipment Created'
-                                o.save(update_fields=['mylerz_barcode', 'mylerz_pickup_code', 'mylerz_status'])
-                                OrderStatusHistory.objects.create(
-                                    order=o,
-                                    status=o.status,
-                                    notes=f"Colis Mylerz g├®n├®r├® auto (en masse). Barcode: {o.mylerz_barcode}"
-                                )
-                            else:
-                                msg = res.get('message', 'Erreur inconnue')
-                                OrderStatusHistory.objects.create(
-                                    order=o,
-                                    status=o.status,
-                                    notes=f"├ëchec de cr├®ation du colis Mylerz : {msg}"
-                                )
-                        except Exception as e:
-                            pass
-                    import threading
-                    threading.Thread(target=async_mylerz_ship, args=(order.id,)).start()
                 
                 updated_count += 1
                 
@@ -2365,7 +2045,7 @@ class CustomerViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAdminUser]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter]
     search_fields = ['name', 'phone', 'email']
-    filterset_fields = ['is_blacklisted', 'is_b2b', 'is_newsletter']
+    filterset_fields = ['is_blacklisted', 'is_b2b', 'is_djezzy_campus', 'is_newsletter']
 
     def get_queryset(self):
         from decimal import Decimal
@@ -2398,6 +2078,8 @@ class CustomerViewSet(viewsets.ModelViewSet):
             qs = qs.filter(is_blacklisted=True)
         elif segment == 'newsletter':
             qs = qs.filter(is_newsletter=True)
+        elif segment == 'djezzy_campus':
+            qs = qs.filter(is_djezzy_campus=True)
 
         return qs.order_by('-created_at')
 
@@ -3000,72 +2682,6 @@ class AdminB2BRequestViewSet(viewsets.ReadOnlyModelViewSet):
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 
-@api_view(['POST'])
-@permission_classes([AllowAny])
-def mylerz_webhook(request):
-    """
-    Webhook endpoint for Mylerz Algeria to push status updates.
-    Expects a POST payload with Barcode and Status.
-    """
-    data = request.data
-    # Handling both single object or list of objects
-    if isinstance(data, dict):
-        events = [data]
-    elif isinstance(data, list):
-        events = data
-    else:
-        return Response({'error': 'Invalid payload format'}, status=400)
-
-    from pioveapp.management.commands.sync_mylerz import send_status_email
-    
-    updated = 0
-    for event in events:
-        barcode = event.get('Barcode') or event.get('barcode') or event.get('Package_Serial')
-        status_text = event.get('Status') or event.get('status')
-        
-        if not barcode or not status_text:
-            continue
-            
-        try:
-            order = Order.objects.filter(mylerz_barcode=barcode).first()
-            if not order and str(barcode).isdigit():
-                order = Order.objects.filter(id=barcode).first()
-                
-            if order and order.mylerz_status != status_text:
-                order.mylerz_status = status_text
-                order.save(update_fields=['mylerz_status'])
-                
-                m_status_lower = status_text.lower()
-                new_piove_status = None
-                
-                if m_status_lower in ['out for delivery', 'shuttling', 'forward delivery', 'dispatched']:
-                    new_piove_status = 'shipped'
-                elif m_status_lower in ['delivered', 'received by myler']:
-                    new_piove_status = 'fulfilled'
-                elif m_status_lower in ['returned', 'reverse delivery', 'returned to shipper']:
-                    new_piove_status = 'returned'
-                elif m_status_lower in ['cancelled']:
-                    new_piove_status = 'cancelled'
-
-                if new_piove_status and order.status != new_piove_status:
-                    order.status = new_piove_status
-                    order.save(update_fields=['status'])
-                    
-                    OrderStatusHistory.objects.create(
-                        order=order,
-                        status=new_piove_status,
-                        notes=f"Statut Mylerz mis ├á jour via Webhook : {status_text}"
-                    )
-                    
-                    send_status_email(order, new_piove_status, order.mylerz_barcode)
-                    updated += 1
-        except Exception as e:
-            pass
-
-    return Response({'success': True, 'updated': updated})
-
-
-# ÔöÇÔöÇÔöÇ M├®diath├¿que ÔÇö scan du dossier media/ ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
 import os, mimetypes
 from django.core.files.storage import default_storage
 
@@ -3382,9 +2998,9 @@ class TrackOrderView(APIView):
             tracking_events = []
             mylerz_current_status = order.mylerz_status or ''
 
-            if order.mylerz_barcode:
+            if False:  # Historical Mylerz data is no longer processed
                 try:
-                    from .mylerz_service import track_shipment
+                    # Historical carrier tracking is intentionally disabled.
                     track_result = track_shipment(order.mylerz_barcode)
                     if track_result.get('success'):
                         raw_events = track_result.get('tracking', [])
@@ -3430,8 +3046,6 @@ class TrackOrderView(APIView):
                 'delivery_company': order.delivery_company_name,
                 'total': float(order.total),
                 'items': items_data,
-                'mylerz_barcode': order.mylerz_barcode or None,
-                'mylerz_status': mylerz_current_status or None,
                 'tracking_events': tracking_events,
             })
 

@@ -1,0 +1,4 @@
+2026/11/23-13:17:34.333 3468 Creating DB C:\Users\PC\Documents\piove\tmp\chrome-pdf-profile\Default\shared_proto_db since it was missing.
+2026/11/23-13:17:34.343 3468 Reusing MANIFEST C:\Users\PC\Documents\piove\tmp\chrome-pdf-profile\Default\shared_proto_db/MANIFEST-000001
+2026/11/23-13:17:34.343 3468 Recovering log #3
+2026/11/23-13:17:34.344 3468 Reusing old log C:\Users\PC\Documents\piove\tmp\chrome-pdf-profile\Default\shared_proto_db/000003.log 

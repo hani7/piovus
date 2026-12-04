@@ -256,12 +256,6 @@ else:
     # Dev local : console
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
-# ─── MYLERZ DELIVERY API ──────────────────────────────────────────────────────
-MYLERZ_BASE_URL = os.environ.get('MYLERZ_BASE_URL', 'https://integration.algeria.mylerz.net')
-MYLERZ_USERNAME = os.environ.get('MYLERZ_USERNAME')
-MYLERZ_PASSWORD = os.environ.get('MYLERZ_PASSWORD')
-MYLERZ_WAREHOUSE_NAME = os.environ.get('MYLERZ_WAREHOUSE_NAME')
-
 # ─── SATIM (CIB/EDAHABIA) PAYMENT API ────────────────────────────────────────
 SATIM_USER_NAME  = os.environ.get('SATIM_USER_NAME', '')
 SATIM_PASSWORD   = os.environ.get('SATIM_PASSWORD', '')
@@ -278,6 +272,23 @@ YASSIR_SERVICE_CODE   = os.environ.get('YASSIR_SERVICE_CODE', 'PIOVE')
 YASSIR_PUBLISHABLE_KEY = os.environ.get('YASSIR_PUBLISHABLE_KEY', '')
 # 'staging' ou 'production'
 YASSIR_ENV            = os.environ.get('YASSIR_ENV', 'staging')
+
+# ─── DJEZZY CAMPUS PARTNER API ───────────────────────────────────────────────
+# 'uat' (https://apim.djezzy.dz/uat/) ou 'production' (https://apim.djezzy.dz/)
+DJEZZY_ENV              = os.environ.get('DJEZZY_ENV', 'uat')
+DJEZZY_BASE_URL         = os.environ.get(
+    'DJEZZY_BASE_URL',
+    'https://apim.djezzy.dz/uat/' if DJEZZY_ENV == 'uat' else 'https://apim.djezzy.dz/'
+)
+DJEZZY_CLIENT_ID        = os.environ.get('DJEZZY_CLIENT_ID', '')
+DJEZZY_CLIENT_SECRET    = os.environ.get('DJEZZY_CLIENT_SECRET', '')
+DJEZZY_USERNAME         = os.environ.get('DJEZZY_USERNAME', '')
+DJEZZY_PASSWORD         = os.environ.get('DJEZZY_PASSWORD', '')
+DJEZZY_SCOPE            = os.environ.get('DJEZZY_SCOPE', '')
+DJEZZY_PROGRAM_NAME     = os.environ.get('DJEZZY_PROGRAM_NAME', 'Piove')
+DJEZZY_DISCOUNT_PERCENT = os.environ.get('DJEZZY_DISCOUNT_PERCENT', '10')
+DJEZZY_VERIFY_SSL       = os.environ.get('DJEZZY_VERIFY_SSL', 'True').strip().lower() in ('true', '1', 'yes')
+DJEZZY_MOCK_MODE        = os.environ.get('DJEZZY_MOCK_MODE', 'False').strip().lower() in ('true', '1', 'yes')
 
 
 

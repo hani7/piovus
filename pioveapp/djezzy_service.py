@@ -1,0 +1,287 @@
+"""
+Djezzy Campus Partner API Service — Piové Cosmetics
+====================================================
+Implements the Djezzy Student Campuce Partner API:
+  1. Authentication API : POST {base}oauth2/token (password & refresh_token grants)
+  2. Check-profile API  : GET  {base}djezzy-partner-api/v1/student-campuce/check-profile/{msisdn}
+  3. Subscription API   : POST {base}djezzy-partner-api/v1/student-campuce/subscription/{msisdn}
+"""
+
+import base64
+import logging
+import re
+import requests
+from django.conf import settings
+from django.core.cache import cache
+
+logger = logging.getLogger(__name__)
+
+_CACHE_ACCESS_KEY = 'djezzy_campus_access_token'
+_CACHE_REFRESH_KEY = 'djezzy_campus_refresh_token'
+
+
+class DjezzyError(Exception):
+    """Base exception for Djezzy Partner API errors."""
+    pass
+
+
+class DjezzyConfigError(DjezzyError):
+    """Raised when Djezzy API credentials are not configured."""
+    pass
+
+
+def _cfg() -> dict:
+    """Read Djezzy API configuration dynamically from Django settings."""
+    env = getattr(settings, 'DJEZZY_ENV', 'uat') or 'uat'
+    default_base = 'https://apim.djezzy.dz/uat/' if env == 'uat' else 'https://apim.djezzy.dz/'
+    base_url = (getattr(settings, 'DJEZZY_BASE_URL', '') or default_base).rstrip('/') + '/'
+    return {
+        'env': env,
+        'base_url': base_url,
+        'client_id': getattr(settings, 'DJEZZY_CLIENT_ID', '') or '',
+        'client_secret': getattr(settings, 'DJEZZY_CLIENT_SECRET', '') or '',
+        'username': getattr(settings, 'DJEZZY_USERNAME', '') or '',
+        'password': getattr(settings, 'DJEZZY_PASSWORD', '') or '',
+        'scope': getattr(settings, 'DJEZZY_SCOPE', '') or '',
+        'program_name': getattr(settings, 'DJEZZY_PROGRAM_NAME', 'Piove') or 'Piove',
+        'verify_ssl': bool(getattr(settings, 'DJEZZY_VERIFY_SSL', True)),
+        'mock_mode': bool(getattr(settings, 'DJEZZY_MOCK_MODE', False)),
+    }
+
+
+def normalize_msisdn(phone: str) -> str:
+    """
+    Normalize an Algerian phone number to Djezzy MSISDN format: 213XXXXXXXXX (12 digits).
+    Examples:
+        '0770123456'     -> '213770123456'
+        '+213 770 123456' -> '213770123456'
+        '213770123456'   -> '213770123456'
+        '00213770123456' -> '213770123456'
+        '770123456'      -> '213770123456'
+    """
+    if not phone:
+        raise DjezzyError('Numéro de téléphone requis.')
+
+    digits = re.sub(r'\D', '', str(phone))
+    if digits.startswith('00213'):
+        digits = digits[2:]
+    elif digits.startswith('0') and len(digits) == 10:
+        digits = f'213{digits[1:]}'
+    elif len(digits) == 9 and digits[0] in ('5', '6', '7'):
+        digits = f'213{digits}'
+
+    if not re.fullmatch(r'213[567]\d{8}', digits):
+        raise DjezzyError('Numéro de téléphone algérien invalide (ex: 07XXXXXXXX ou 2137XXXXXXXX).')
+
+    return digits
+
+
+def _basic_auth_header(client_id: str, client_secret: str) -> str:
+    raw = f'{client_id}:{client_secret}'.encode('utf-8')
+    return 'Basic ' + base64.b64encode(raw).decode('ascii')
+
+
+def _ensure_configured(cfg: dict) -> None:
+    if not (cfg['client_id'] and cfg['client_secret'] and cfg['username'] and cfg['password']):
+        raise DjezzyConfigError(
+            "Les identifiants de l'API Djezzy Campus ne sont pas encore configurés."
+        )
+
+
+def _request_token(cfg: dict, payload: dict) -> dict:
+    url = f"{cfg['base_url']}oauth2/token"
+    headers = {
+        'Authorization': _basic_auth_header(cfg['client_id'], cfg['client_secret']),
+        'Content-Type': 'application/x-www-form-urlencoded',
+    }
+    try:
+        resp = requests.post(url, data=payload, headers=headers, timeout=15, verify=cfg['verify_ssl'])
+        resp.raise_for_status()
+        data = resp.json()
+    except requests.exceptions.RequestException as exc:
+        body = getattr(getattr(exc, 'response', None), 'text', '')
+        logger.error('[Djezzy] OAuth2 token error: %s — %s', exc, body)
+        raise DjezzyError("Impossible de s'authentifier auprès de l'API Djezzy.") from exc
+    except ValueError as exc:
+        raise DjezzyError("Réponse OAuth2 invalide de l'API Djezzy.") from exc
+
+    access_token = data.get('access_token')
+    if not access_token:
+        raise DjezzyError("Token d'accès absent de la réponse Djezzy.")
+
+    expires_in = int(data.get('expires_in') or 300)
+    ttl = max(30, expires_in - 30)
+    cache_suffix = cfg['env']
+    cache.set(f'{_CACHE_ACCESS_KEY}_{cache_suffix}', access_token, timeout=ttl)
+    if data.get('refresh_token'):
+        cache.set(f'{_CACHE_REFRESH_KEY}_{cache_suffix}', data['refresh_token'], timeout=max(ttl, 86400))
+
+    return data
+
+
+def get_access_token(force_refresh: bool = False) -> str:
+    """Return a valid Djezzy OAuth2 Bearer access token (cached with refresh support)."""
+    cfg = _cfg()
+    _ensure_configured(cfg)
+    cache_suffix = cfg['env']
+    access_key = f'{_CACHE_ACCESS_KEY}_{cache_suffix}'
+    refresh_key = f'{_CACHE_REFRESH_KEY}_{cache_suffix}'
+
+    if not force_refresh:
+        cached = cache.get(access_key)
+        if cached:
+            return cached
+
+        cached_refresh = cache.get(refresh_key)
+        if cached_refresh:
+            try:
+                data = _request_token(cfg, {
+                    'grant_type': 'refresh_token',
+                    'refresh_token': cached_refresh,
+                })
+                return data['access_token']
+            except DjezzyError:
+                cache.delete(refresh_key)
+
+    cache.delete(access_key)
+    payload = {
+        'grant_type': 'password',
+        'username': cfg['username'],
+        'password': cfg['password'],
+    }
+    if cfg['scope']:
+        payload['scope'] = cfg['scope']
+
+    data = _request_token(cfg, payload)
+    return data['access_token']
+
+
+def _parse_eligibility(data: dict) -> bool:
+    """
+    Djezzy's response schema has both `"is-illegible "` (trailing space) and `"is-illegible"`,
+    and values can be boolean or string ("true"/"false").
+    """
+    if not isinstance(data, dict):
+        return False
+    normalized = {str(k).strip().lower(): v for k, v in data.items()}
+    val = normalized.get('is-illegible')
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, str):
+        return val.strip().lower() == 'true'
+    return False
+
+
+def check_profile(phone: str) -> dict:
+    """
+    Check if a phone number is eligible for Djezzy Student Campuce.
+    Returns: {'msisdn': '213...', 'eligible': bool, 'raw': dict}
+    """
+    msisdn = normalize_msisdn(phone)
+    cfg = _cfg()
+
+    if cfg['mock_mode']:
+        eligible = msisdn.startswith('2137')
+        logger.info('[Djezzy MOCK] check_profile(%s) -> eligible=%s', msisdn, eligible)
+        return {'msisdn': msisdn, 'eligible': eligible, 'raw': {'is-illegible': eligible, 'mock': True}}
+
+    url = f"{cfg['base_url']}djezzy-partner-api/v1/student-campuce/check-profile/{msisdn}"
+    token = get_access_token()
+
+    for attempt in range(2):
+        headers = {
+            'Accept': 'application/json',
+            'Authorization': f'Bearer {token}',
+        }
+        try:
+            resp = requests.get(url, headers=headers, timeout=15, verify=cfg['verify_ssl'])
+        except requests.exceptions.RequestException as exc:
+            logger.error('[Djezzy] check_profile network error for %s: %s', msisdn, exc)
+            raise DjezzyError('Erreur de communication avec Djezzy Campus.') from exc
+
+        if resp.status_code == 401 and attempt == 0:
+            token = get_access_token(force_refresh=True)
+            continue
+
+        if resp.status_code == 404:
+            return {'msisdn': msisdn, 'eligible': False, 'raw': _safe_json(resp)}
+
+        if resp.status_code == 200:
+            data = _safe_json(resp)
+            return {'msisdn': msisdn, 'eligible': _parse_eligibility(data), 'raw': data}
+
+        if resp.status_code == 400:
+            data = _safe_json(resp)
+            logger.warning('[Djezzy] check_profile 400 for %s: %s', msisdn, data)
+            return {'msisdn': msisdn, 'eligible': False, 'raw': data}
+
+        logger.error('[Djezzy] check_profile HTTP %s for %s: %s', resp.status_code, msisdn, resp.text[:300])
+        raise DjezzyError(f'Service Djezzy Campus indisponible (HTTP {resp.status_code}).')
+
+    raise DjezzyError("Authentification Djezzy refusée.")
+
+
+def subscribe_msisdn(phone: str, first_name: str = '', last_name: str = '', email: str = '') -> dict:
+    """
+    Subscribe an eligible MSISDN to Piove's Student Campuce partner program.
+    Returns: {'msisdn': '213...', 'subscribed': bool, 'message': str, 'raw': dict}
+    """
+    msisdn = normalize_msisdn(phone)
+    cfg = _cfg()
+
+    if cfg['mock_mode']:
+        logger.info('[Djezzy MOCK] subscribe_msisdn(%s) program=%s', msisdn, cfg['program_name'])
+        return {
+            'msisdn': msisdn,
+            'subscribed': True,
+            'message': 'Subscription successfully done',
+            'raw': {'message': 'Subscription successfully done', 'mock': True},
+        }
+
+    url = f"{cfg['base_url']}djezzy-partner-api/v1/student-campuce/subscription/{msisdn}"
+    token = get_access_token()
+
+    body = {'program-name': cfg['program_name']}
+    if first_name:
+        body['first-name'] = first_name
+    if last_name:
+        body['last-name'] = last_name
+    if email:
+        body['email'] = email
+
+    for attempt in range(2):
+        headers = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'Authorization': f'Bearer {token}',
+        }
+        try:
+            resp = requests.post(url, json=body, headers=headers, timeout=15, verify=cfg['verify_ssl'])
+        except requests.exceptions.RequestException as exc:
+            logger.error('[Djezzy] subscribe_msisdn network error for %s: %s', msisdn, exc)
+            raise DjezzyError('Erreur de communication avec Djezzy Campus.') from exc
+
+        if resp.status_code == 401 and attempt == 0:
+            token = get_access_token(force_refresh=True)
+            continue
+
+        if resp.status_code == 200:
+            data = _safe_json(resp)
+            return {
+                'msisdn': msisdn,
+                'subscribed': True,
+                'message': data.get('message', 'Subscription successfully done'),
+                'raw': data,
+            }
+
+        logger.error('[Djezzy] subscribe_msisdn HTTP %s for %s: %s', resp.status_code, msisdn, resp.text[:300])
+        raise DjezzyError(f"Échec de l'inscription au programme Djezzy Campus (HTTP {resp.status_code}).")
+
+    raise DjezzyError("Authentification Djezzy refusée.")
+
+
+def _safe_json(resp) -> dict:
+    try:
+        return resp.json()
+    except ValueError:
+        return {'text': resp.text}

@@ -1,0 +1,4 @@
+2026/11/23-13:17:34.273 a48 Creating DB C:\Users\PC\Documents\piove\tmp\chrome-pdf-profile\Default\Local Storage\leveldb since it was missing.
+2026/11/23-13:17:34.305 a48 Reusing MANIFEST C:\Users\PC\Documents\piove\tmp\chrome-pdf-profile\Default\Local Storage\leveldb/MANIFEST-000001
+2026/11/23-13:17:34.307 a48 Recovering log #3
+2026/11/23-13:17:34.322 a48 Reusing old log C:\Users\PC\Documents\piove\tmp\chrome-pdf-profile\Default\Local Storage\leveldb/000003.log 

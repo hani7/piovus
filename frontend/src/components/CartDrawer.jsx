@@ -13,6 +13,9 @@ export default function CartDrawer({ open, onClose }) {
 
   const total = items.reduce((s, i) => s + i.price * i.quantity, 0)
   const isB2B = Boolean(user?.profile?.is_b2b)
+  const isDjezzyCampus = Boolean(!isB2B && user?.profile?.is_djezzy_campus)
+  const djezzyDiscount = isDjezzyCampus ? Math.round(total * 0.10 * 100) / 100 : 0
+  const discountedTotal = Math.max(0, total - djezzyDiscount)
   const minOrderAmount = isB2B ? 20000 : 1500
 
   const handleCheckout = () => {
@@ -88,6 +91,18 @@ export default function CartDrawer({ open, onClose }) {
                 <span>Sous-total</span>
                 <span className="cart-drawer__total-price">{total.toLocaleString('fr-DZ')} DA</span>
               </div>
+              {isDjezzyCampus && djezzyDiscount > 0 && (
+                <>
+                  <div className="cart-drawer__subtotal" style={{ color: '#e30613', fontSize: '0.88rem', marginTop: 4 }}>
+                    <span>Remise Djezzy Campus (-10%)</span>
+                    <span>-{djezzyDiscount.toLocaleString('fr-DZ')} DA</span>
+                  </div>
+                  <div className="cart-drawer__subtotal" style={{ marginTop: 4 }}>
+                    <span>Total produits</span>
+                    <span className="cart-drawer__total-price">{discountedTotal.toLocaleString('fr-DZ')} DA</span>
+                  </div>
+                </>
+              )}
               {!isB2B && (
                 <p className="cart-drawer__shipping">+ Frais de livraison calculés à la commande</p>
               )}

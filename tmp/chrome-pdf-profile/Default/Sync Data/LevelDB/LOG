@@ -1,0 +1,4 @@
+2026/11/23-13:17:34.110 127c Creating DB C:\Users\PC\Documents\piove\tmp\chrome-pdf-profile\Default\Sync Data\LevelDB since it was missing.
+2026/11/23-13:17:34.137 127c Reusing MANIFEST C:\Users\PC\Documents\piove\tmp\chrome-pdf-profile\Default\Sync Data\LevelDB/MANIFEST-000001
+2026/11/23-13:17:34.137 127c Recovering log #3
+2026/11/23-13:17:34.138 127c Reusing old log C:\Users\PC\Documents\piove\tmp\chrome-pdf-profile\Default\Sync Data\LevelDB/000003.log 

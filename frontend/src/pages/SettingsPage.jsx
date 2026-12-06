@@ -59,7 +59,14 @@ export default function SettingsPage() {
       setUser(res.data.user)
       setDjezzySuccess('Votre compte STUDENT CAMPUCE (-10%) est maintenant activé !')
     } catch (err) {
-      setDjezzyError(err.response?.data?.error || "Impossible de vérifier ce numéro STUDENT CAMPUCE.")
+      const status = err.response?.status
+      setDjezzyError(
+        err.response?.data?.error ||
+        err.response?.data?.detail ||
+        (status
+          ? `Erreur serveur (${status}) lors de la vérification STUDENT CAMPUCE.`
+          : 'Impossible de joindre le serveur STUDENT CAMPUCE.')
+      )
     } finally { setDjezzyLoading(false) }
   }
 

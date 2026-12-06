@@ -208,7 +208,13 @@ export default function AccountPage() {
         setDjezzyCheck({ status: 'ineligible', message: "Ce numéro n'est pas inscrit au programme STUDENT CAMPUCE." })
       }
     } catch (err) {
-      const msg = err?.response?.data?.error || 'Impossible de vérifier ce numéro pour le moment.'
+      const status = err?.response?.status
+      const msg =
+        err?.response?.data?.error ||
+        err?.response?.data?.detail ||
+        (status
+          ? `Erreur serveur (${status}) lors de la vérification du numéro.`
+          : 'Impossible de joindre le serveur pour vérifier ce numéro.')
       setDjezzyCheck({ status: 'error', message: msg })
     }
   }

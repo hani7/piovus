@@ -417,6 +417,16 @@ export default function AdminSettings() {
               color: djezzyTestResult.success ? '#166534' : '#991b1b',
             }}>
               <div><strong>{djezzyTestResult.message}</strong></div>
+              {djezzyTestResult.error_detail && (
+                <div style={{ marginTop: 4, fontFamily: 'monospace', fontSize: '0.78rem', wordBreak: 'break-word' }}>
+                  Détail API ({djezzyTestResult.error_status || 'HTTP'}) : {djezzyTestResult.error_detail}
+                </div>
+              )}
+              {djezzyTestResult.check_profile_url && (
+                <div style={{ marginTop: 2, fontSize: '0.76rem', opacity: 0.85, wordBreak: 'break-all' }}>
+                  URL testée : <code>{djezzyTestResult.check_profile_url}</code>
+                </div>
+              )}
               <div>
                 IP sortante directe : <code>{djezzyTestResult.outbound_ip}</code>
                 {djezzyTestResult.source_ip && (

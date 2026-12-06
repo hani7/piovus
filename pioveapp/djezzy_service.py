@@ -23,7 +23,10 @@ _CACHE_REFRESH_KEY = 'djezzy_campus_refresh_token'
 
 class DjezzyError(Exception):
     """Base exception for Djezzy Partner API errors."""
-    pass
+    def __init__(self, message: str, http_status: int | None = None, detail: str = ''):
+        super().__init__(message)
+        self.http_status = http_status
+        self.detail = detail
 
 
 class DjezzyConfigError(DjezzyError):
@@ -335,7 +338,13 @@ def check_profile(phone: str) -> dict:
             return {'msisdn': msisdn, 'eligible': False, 'raw': data}
 
         logger.error('[Djezzy] check_profile HTTP %s for %s: %s', resp.status_code, msisdn, resp.text[:300])
-        raise DjezzyError(f'Service STUDENT CAMPUCE indisponible (HTTP {resp.status_code}).')
+        detail_text = re.sub(r'<[^>]+>', ' ', resp.text or '')
+        detail_text = re.sub(r'\s+', ' ', detail_text).strip()[:300]
+        raise DjezzyError(
+            f'Service STUDENT CAMPUCE indisponible (HTTP {resp.status_code}).',
+            http_status=resp.status_code,
+            detail=detail_text,
+        )
 
     raise DjezzyError("Authentification STUDENT CAMPUCE refusée.")
 
@@ -403,7 +412,13 @@ def subscribe_msisdn(phone: str, first_name: str = '', last_name: str = '', emai
             }
 
         logger.error('[Djezzy] subscribe_msisdn HTTP %s for %s: %s', resp.status_code, msisdn, resp.text[:300])
-        raise DjezzyError(f"Échec de l'inscription au programme STUDENT CAMPUCE (HTTP {resp.status_code}).")
+        detail_text = re.sub(r'<[^>]+>', ' ', resp.text or '')
+        detail_text = re.sub(r'\s+', ' ', detail_text).strip()[:300]
+        raise DjezzyError(
+            f"Échec de l'inscription au programme STUDENT CAMPUCE (HTTP {resp.status_code}).",
+            http_status=resp.status_code,
+            detail=detail_text,
+        )
 
     raise DjezzyError("Authentification STUDENT CAMPUCE refusée.")
 
@@ -472,11 +487,16 @@ def test_djezzy_connection(test_phone: str = '') -> dict:
 
     try:
         if test_phone:
+            result['check_profile_url'] = f"{cfg['base_url']}djezzy-partner-api/v1/student-campuce/check-profile/{normalize_msisdn(test_phone)}"
             result['check_profile'] = check_profile(test_phone)
         result['success'] = True
         result['message'] = 'Connexion OAuth2 Djezzy réussie.'
     except DjezzyError as exc:
         result['success'] = False
         result['message'] = str(exc)
+        if exc.http_status:
+            result['error_status'] = exc.http_status
+        if exc.detail:
+            result['error_detail'] = exc.detail
 
     return result

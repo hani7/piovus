@@ -25,6 +25,7 @@ export default function AdminSettings() {
     djezzy_program_name: 'Piove',
     djezzy_discount_percent: 10,
     djezzy_proxy_url: '',
+    djezzy_source_ip: '157.90.66.76',
     djezzy_verify_ssl: true,
     djezzy_has_client_secret: false,
     djezzy_has_password: false,
@@ -50,6 +51,7 @@ export default function AdminSettings() {
           djezzy_program_name: res.data.djezzy_program_name ?? 'Piove',
           djezzy_discount_percent: res.data.djezzy_discount_percent ?? 10,
           djezzy_proxy_url: res.data.djezzy_proxy_url ?? '',
+          djezzy_source_ip: res.data.djezzy_source_ip ?? '157.90.66.76',
           djezzy_verify_ssl: res.data.djezzy_verify_ssl ?? true,
           djezzy_has_client_secret: Boolean(res.data.djezzy_has_client_secret),
           djezzy_has_password: Boolean(res.data.djezzy_has_password),
@@ -385,13 +387,13 @@ export default function AdminSettings() {
           </div>
 
           <div className="form-group" style={{ marginBottom: 16 }}>
-            <label className="form-label">Proxy HTTP optionnel (OAuth2 & Subscription uniquement — hors check-profile)</label>
+            <label className="form-label">IP source sortante (DJEZZY_SOURCE_IP — optionnel)</label>
             <input
               type="text"
               className="form-input"
-              value={form.djezzy_proxy_url}
-              onChange={e => setForm(f => ({ ...f, djezzy_proxy_url: e.target.value }))}
-              placeholder="Laisser vide (appel direct)"
+              value={form.djezzy_source_ip}
+              onChange={e => setForm(f => ({ ...f, djezzy_source_ip: e.target.value }))}
+              placeholder="Ex: 157.90.66.76 (laisser vide par défaut)"
             />
           </div>
 
@@ -417,6 +419,9 @@ export default function AdminSettings() {
               <div><strong>{djezzyTestResult.message}</strong></div>
               <div>
                 IP sortante directe : <code>{djezzyTestResult.outbound_ip}</code>
+                {djezzyTestResult.source_ip && (
+                  <> | Source IP : <code>{djezzyTestResult.source_ip}</code> ({djezzyTestResult.source_ip_active ? 'liée ✓' : 'non disponible sur cet hôte'})</>
+                )}
                 {djezzyTestResult.proxy_url && (
                   <> | Proxy (OAuth2/Subscription) : <code>{djezzyTestResult.proxy_url}</code> ({djezzyTestResult.proxy_outbound_ip || '—'})</>
                 )}

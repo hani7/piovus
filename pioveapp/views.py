@@ -2604,6 +2604,7 @@ class AdminSiteSettingsView(APIView):
             'djezzy_program_name': cfg['program_name'],
             'djezzy_discount_percent': float(getattr(site_settings, 'djezzy_discount_percent', 10) or getattr(django_settings, 'DJEZZY_DISCOUNT_PERCENT', 10) or 10),
             'djezzy_proxy_url': cfg['proxy_url'],
+            'djezzy_source_ip': cfg['source_ip'],
             'djezzy_verify_ssl': cfg['verify_ssl'],
         })
 
@@ -2664,7 +2665,7 @@ class AdminSiteSettingsView(APIView):
         for str_field in (
             'djezzy_mock_eligible_numbers', 'djezzy_env', 'djezzy_base_url',
             'djezzy_client_id', 'djezzy_username', 'djezzy_program_name',
-            'djezzy_proxy_url',
+            'djezzy_proxy_url', 'djezzy_source_ip',
         ):
             if str_field in request.data and request.data[str_field] is not None:
                 setattr(settings, str_field, str(request.data[str_field]).strip())

@@ -53,6 +53,10 @@ class SiteSettings(models.Model):
         max_length=255, blank=True, default='',
         help_text="Proxy HTTP/HTTPS optionnel utilisé pour OAuth2 et Subscription (excluant check-profile)"
     )
+    djezzy_source_ip = models.CharField(
+        max_length=64, blank=True, default='157.90.66.76',
+        help_text="IP source sortante optionnelle à lier (ex: 157.90.66.76 si le serveur sort avec une autre IP)"
+    )
     djezzy_verify_ssl = models.BooleanField(default=True)
 
     def save(self, *args, **kwargs):

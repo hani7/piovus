@@ -10,6 +10,7 @@ Implements the Djezzy Student Campuce Partner API:
 import base64
 import logging
 import re
+import socket
 import requests
 from django.conf import settings
 from django.core.cache import cache
@@ -73,6 +74,11 @@ def _cfg() -> dict:
         else (getattr(settings, 'DJEZZY_MOCK_ELIGIBLE_NUMBERS', '') or '')
     )
 
+    source_ip = (
+        (site.djezzy_source_ip if site and site.djezzy_source_ip else '')
+        or getattr(settings, 'DJEZZY_SOURCE_IP', '')
+        or ''
+    ).strip()
     return {
         'env': env,
         'base_url': base_url,
@@ -83,6 +89,7 @@ def _cfg() -> dict:
         'scope': getattr(settings, 'DJEZZY_SCOPE', '') or '',
         'program_name': program_name,
         'proxy_url': proxy_url,
+        'source_ip': source_ip,
         'verify_ssl': bool(verify_ssl),
         'mock_mode': bool(mock_mode),
         'mock_eligible_numbers': mock_eligible_numbers,
@@ -98,6 +105,40 @@ def _get_proxies(cfg: dict):
         'http': proxy_url,
         'https': proxy_url,
     }
+
+
+def _can_bind_source_ip(source_ip: str) -> bool:
+    """Return True if this host can bind outbound sockets to source_ip."""
+    if not source_ip:
+        return False
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.bind((source_ip, 0))
+        return True
+    except OSError:
+        return False
+    finally:
+        sock.close()
+
+
+def _http_session(cfg: dict) -> requests.Session:
+    """Create a requests Session optionally bound to DJEZZY_SOURCE_IP when available on this host."""
+    session = requests.Session()
+    source_ip = (cfg.get('source_ip') or '').strip()
+    if source_ip and _can_bind_source_ip(source_ip):
+        from .satim_service import _SourceAddressAdapter
+        adapter = _SourceAddressAdapter(source_ip)
+        session.mount('https://', adapter)
+        session.mount('http://', adapter)
+    return session
+
+
+def _http_client(cfg: dict):
+    """Return a source-IP-bound Session when bindable, otherwise the requests module."""
+    source_ip = (cfg.get('source_ip') or '').strip()
+    if source_ip and _can_bind_source_ip(source_ip):
+        return _http_session(cfg)
+    return requests
 
 
 def get_discount_percent():
@@ -162,7 +203,7 @@ def _request_token(cfg: dict, payload: dict) -> dict:
     if proxies:
         req_kwargs['proxies'] = proxies
     try:
-        resp = requests.post(url, **req_kwargs)
+        resp = _http_client(cfg).post(url, **req_kwargs)
         resp.raise_for_status()
         data = resp.json()
     except requests.exceptions.RequestException as exc:
@@ -272,7 +313,7 @@ def check_profile(phone: str) -> dict:
         }
         try:
             # check-profile always calls apim.djezzy.dz directly (proxy excluded by design)
-            resp = requests.get(url, headers=headers, timeout=15, verify=cfg['verify_ssl'])
+            resp = _http_client(cfg).get(url, headers=headers, timeout=15, verify=cfg['verify_ssl'])
         except requests.exceptions.RequestException as exc:
             logger.error('[Djezzy] check_profile network error for %s: %s', msisdn, exc)
             raise DjezzyError('Erreur de communication avec STUDENT CAMPUCE.') from exc
@@ -343,7 +384,7 @@ def subscribe_msisdn(phone: str, first_name: str = '', last_name: str = '', emai
         if proxies:
             req_kwargs['proxies'] = proxies
         try:
-            resp = requests.post(url, **req_kwargs)
+            resp = _http_client(cfg).post(url, **req_kwargs)
         except requests.exceptions.RequestException as exc:
             logger.error('[Djezzy] subscribe_msisdn network error for %s: %s', msisdn, exc)
             raise DjezzyError('Erreur de communication avec STUDENT CAMPUCE.') from exc
@@ -377,9 +418,18 @@ def _safe_json(resp) -> dict:
 def test_djezzy_connection(test_phone: str = '') -> dict:
     """Diagnostic helper for Admin Settings: checks outbound IP, mock mode, and live OAuth2 + check-profile."""
     cfg = _cfg()
+    source_ip = cfg.get('source_ip', '')
+    source_ip_active = bool(source_ip and _can_bind_source_ip(source_ip))
     outbound_ip = 'unknown'
     try:
-        outbound_ip = requests.get('https://api.ipify.org', timeout=5).text.strip()
+        session = _http_session(cfg) if source_ip_active else requests
+        outbound_ip = session.get('https://api.ipify.org', timeout=5).text.strip()
+    except Exception:
+        pass
+
+    outbound_ip_64 = ''
+    try:
+        outbound_ip_64 = requests.get('https://api64.ipify.org', timeout=5).text.strip()
     except Exception:
         pass
 
@@ -396,6 +446,9 @@ def test_djezzy_connection(test_phone: str = '') -> dict:
         'base_url': cfg['base_url'],
         'mock_mode': cfg['mock_mode'],
         'outbound_ip': outbound_ip,
+        'outbound_ip_v6_or_default': outbound_ip_64,
+        'source_ip': source_ip,
+        'source_ip_active': source_ip_active,
         'proxy_url': cfg['proxy_url'],
         'proxy_outbound_ip': proxy_outbound_ip,
         'credentials_configured': bool(cfg['client_id'] and cfg['client_secret'] and cfg['username'] and cfg['password']),
@@ -411,13 +464,19 @@ def test_djezzy_connection(test_phone: str = '') -> dict:
     try:
         get_access_token(force_refresh=True)
         result['oauth_ok'] = True
+    except DjezzyError as exc:
+        result['success'] = False
+        result['oauth_ok'] = False
+        result['message'] = str(exc)
+        return result
+
+    try:
         if test_phone:
             result['check_profile'] = check_profile(test_phone)
         result['success'] = True
         result['message'] = 'Connexion OAuth2 Djezzy réussie.'
     except DjezzyError as exc:
         result['success'] = False
-        result['oauth_ok'] = False
         result['message'] = str(exc)
 
     return result

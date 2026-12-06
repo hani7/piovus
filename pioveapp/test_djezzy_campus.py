@@ -173,6 +173,26 @@ class DjezzyServiceTests(APITestCase):
         site.save()
         self.assertEqual(_cfg()['base_url'], 'https://apim.djezzy.dz/uat/')
 
+    def test_source_ip_mounts_source_address_adapter_when_bindable(self):
+        from .djezzy_service import _cfg, _http_session
+        from .satim_service import _SourceAddressAdapter
+        site = SiteSettings.load()
+        site.djezzy_source_ip = '157.90.66.76'
+        site.save()
+        cfg = _cfg()
+        self.assertEqual(cfg['source_ip'], '157.90.66.76')
+
+        with patch('pioveapp.djezzy_service._can_bind_source_ip', return_value=True):
+            session = _http_session(cfg)
+            adapter = session.get_adapter('https://apim.djezzy.dz/uat/')
+            self.assertIsInstance(adapter, _SourceAddressAdapter)
+            self.assertEqual(adapter.source_ip, '157.90.66.76')
+
+        with patch('pioveapp.djezzy_service._can_bind_source_ip', return_value=False):
+            session = _http_session(cfg)
+            adapter = session.get_adapter('https://apim.djezzy.dz/uat/')
+            self.assertNotIsInstance(adapter, _SourceAddressAdapter)
+
     def test_mock_mode_respects_eligible_whitelist(self):
         site = SiteSettings.load()
         site.djezzy_mock_mode = True

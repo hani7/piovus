@@ -47,9 +47,14 @@ def _cfg() -> dict:
     if has_db_creds:
         env = site.djezzy_env or getattr(settings, 'DJEZZY_ENV', 'uat') or 'uat'
         mock_mode = site.djezzy_mock_mode
+        proxy_url = (site.djezzy_proxy_url or '').strip()
     else:
         env = getattr(settings, 'DJEZZY_ENV', None) or (site.djezzy_env if site else None) or 'uat'
         mock_mode = getattr(settings, 'DJEZZY_MOCK_MODE', site.djezzy_mock_mode if site is not None else False)
+        if hasattr(settings, 'DJEZZY_PROXY_URL'):
+            proxy_url = (getattr(settings, 'DJEZZY_PROXY_URL') or '').strip()
+        else:
+            proxy_url = ((site.djezzy_proxy_url if site else 'http://157.90.66.76:3128') or '').strip()
     default_base = 'https://apim.djezzy.dz/uat/' if env == 'uat' else 'https://apim.djezzy.dz/'
     raw_base = (site.djezzy_base_url if site and site.djezzy_base_url else '') or getattr(settings, 'DJEZZY_BASE_URL', '') or default_base
     base_url = raw_base.rstrip('/') + '/'
@@ -75,9 +80,21 @@ def _cfg() -> dict:
         'password': password,
         'scope': getattr(settings, 'DJEZZY_SCOPE', '') or '',
         'program_name': program_name,
+        'proxy_url': proxy_url,
         'verify_ssl': bool(verify_ssl),
         'mock_mode': bool(mock_mode),
         'mock_eligible_numbers': mock_eligible_numbers,
+    }
+
+
+def _get_proxies(cfg: dict):
+    """Build a requests proxies dict when a proxy URL is configured."""
+    proxy_url = (cfg.get('proxy_url') or '').strip()
+    if not proxy_url:
+        return None
+    return {
+        'http': proxy_url,
+        'https': proxy_url,
     }
 
 
@@ -133,8 +150,17 @@ def _request_token(cfg: dict, payload: dict) -> dict:
         'Authorization': _basic_auth_header(cfg['client_id'], cfg['client_secret']),
         'Content-Type': 'application/x-www-form-urlencoded',
     }
+    proxies = _get_proxies(cfg)
+    req_kwargs = {
+        'data': payload,
+        'headers': headers,
+        'timeout': 15,
+        'verify': cfg['verify_ssl'],
+    }
+    if proxies:
+        req_kwargs['proxies'] = proxies
     try:
-        resp = requests.post(url, data=payload, headers=headers, timeout=15, verify=cfg['verify_ssl'])
+        resp = requests.post(url, **req_kwargs)
         resp.raise_for_status()
         data = resp.json()
     except requests.exceptions.RequestException as exc:
@@ -243,6 +269,7 @@ def check_profile(phone: str) -> dict:
             'Authorization': f'Bearer {token}',
         }
         try:
+            # check-profile always calls apim.djezzy.dz directly (proxy excluded by design)
             resp = requests.get(url, headers=headers, timeout=15, verify=cfg['verify_ssl'])
         except requests.exceptions.RequestException as exc:
             logger.error('[Djezzy] check_profile network error for %s: %s', msisdn, exc)
@@ -298,14 +325,23 @@ def subscribe_msisdn(phone: str, first_name: str = '', last_name: str = '', emai
     if email:
         body['email'] = email
 
+    proxies = _get_proxies(cfg)
     for attempt in range(2):
         headers = {
             'Content-Type': 'application/json',
             'Accept': 'application/json',
             'Authorization': f'Bearer {token}',
         }
+        req_kwargs = {
+            'json': body,
+            'headers': headers,
+            'timeout': 15,
+            'verify': cfg['verify_ssl'],
+        }
+        if proxies:
+            req_kwargs['proxies'] = proxies
         try:
-            resp = requests.post(url, json=body, headers=headers, timeout=15, verify=cfg['verify_ssl'])
+            resp = requests.post(url, **req_kwargs)
         except requests.exceptions.RequestException as exc:
             logger.error('[Djezzy] subscribe_msisdn network error for %s: %s', msisdn, exc)
             raise DjezzyError('Erreur de communication avec STUDENT CAMPUCE.') from exc
@@ -345,11 +381,21 @@ def test_djezzy_connection(test_phone: str = '') -> dict:
     except Exception:
         pass
 
+    proxies = _get_proxies(cfg)
+    proxy_outbound_ip = ''
+    if proxies:
+        try:
+            proxy_outbound_ip = requests.get('https://api.ipify.org', proxies=proxies, timeout=5).text.strip()
+        except Exception:
+            proxy_outbound_ip = 'unreachable'
+
     result = {
         'env': cfg['env'],
         'base_url': cfg['base_url'],
         'mock_mode': cfg['mock_mode'],
         'outbound_ip': outbound_ip,
+        'proxy_url': cfg['proxy_url'],
+        'proxy_outbound_ip': proxy_outbound_ip,
         'credentials_configured': bool(cfg['client_id'] and cfg['client_secret'] and cfg['username'] and cfg['password']),
     }
 

@@ -121,6 +121,50 @@ class DjezzyServiceTests(APITestCase):
         self.assertEqual(sub_call[1]['json']['program-name'], 'Piove')
         self.assertEqual(sub_call[1]['json']['first-name'], 'Sara')
 
+    @patch('pioveapp.djezzy_service.requests.get')
+    @patch('pioveapp.djezzy_service.requests.post')
+    def test_proxy_used_for_oauth_and_subscription_except_check_profile(self, mock_post, mock_get):
+        site = SiteSettings.load()
+        site.djezzy_proxy_url = 'http://157.90.66.76:3128'
+        site.save()
+
+        mock_post.side_effect = [
+            _mock_response(200, {'access_token': 'tok-1', 'expires_in': 3600}),
+            _mock_response(200, {'message': 'Subscription successfully done'}),
+        ]
+        mock_get.return_value = _mock_response(200, {'is-illegible ': 'true'})
+
+        expected_proxies = {
+            'http': 'http://157.90.66.76:3128',
+            'https': 'http://157.90.66.76:3128',
+        }
+
+        res = check_profile('0770123456')
+        self.assertTrue(res['eligible'])
+        # OAuth2 token call uses proxy
+        self.assertEqual(mock_post.call_args_list[0][1].get('proxies'), expected_proxies)
+        # check-profile call does NOT use proxy
+        self.assertNotIn('proxies', mock_get.call_args[1])
+
+        sub = subscribe_msisdn('0770123456')
+        self.assertTrue(sub['subscribed'])
+        # Subscription call uses proxy
+        self.assertEqual(mock_post.call_args_list[1][1].get('proxies'), expected_proxies)
+
+    @patch('pioveapp.djezzy_service.requests.get')
+    @patch('pioveapp.djezzy_service.requests.post')
+    def test_proxy_disabled_when_empty(self, mock_post, mock_get):
+        site = SiteSettings.load()
+        site.djezzy_proxy_url = ''
+        site.save()
+
+        mock_post.return_value = _mock_response(200, {'access_token': 'tok-1', 'expires_in': 3600})
+        mock_get.return_value = _mock_response(200, {'is-illegible ': 'true'})
+
+        check_profile('0770123456')
+        self.assertNotIn('proxies', mock_post.call_args[1])
+        self.assertNotIn('proxies', mock_get.call_args[1])
+
     def test_mock_mode_respects_eligible_whitelist(self):
         site = SiteSettings.load()
         site.djezzy_mock_mode = True

@@ -24,6 +24,7 @@ export default function AdminSettings() {
     djezzy_password: '',
     djezzy_program_name: 'Piove',
     djezzy_discount_percent: 10,
+    djezzy_proxy_url: 'http://157.90.66.76:3128',
     djezzy_verify_ssl: true,
     djezzy_has_client_secret: false,
     djezzy_has_password: false,
@@ -48,6 +49,7 @@ export default function AdminSettings() {
           djezzy_password: '',
           djezzy_program_name: res.data.djezzy_program_name ?? 'Piove',
           djezzy_discount_percent: res.data.djezzy_discount_percent ?? 10,
+          djezzy_proxy_url: res.data.djezzy_proxy_url ?? 'http://157.90.66.76:3128',
           djezzy_verify_ssl: res.data.djezzy_verify_ssl ?? true,
           djezzy_has_client_secret: Boolean(res.data.djezzy_has_client_secret),
           djezzy_has_password: Boolean(res.data.djezzy_has_password),
@@ -382,6 +384,17 @@ export default function AdminSettings() {
             </div>
           </div>
 
+          <div className="form-group" style={{ marginBottom: 16 }}>
+            <label className="form-label">Proxy HTTP (OAuth2 & Subscription uniquement — hors check-profile)</label>
+            <input
+              type="text"
+              className="form-input"
+              value={form.djezzy_proxy_url}
+              onChange={e => setForm(f => ({ ...f, djezzy_proxy_url: e.target.value }))}
+              placeholder="http://157.90.66.76:3128"
+            />
+          </div>
+
           <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <input
               type="text"
@@ -402,7 +415,13 @@ export default function AdminSettings() {
               color: djezzyTestResult.success ? '#166534' : '#991b1b',
             }}>
               <div><strong>{djezzyTestResult.message}</strong></div>
-              <div>IP sortante serveur : <code>{djezzyTestResult.outbound_ip}</code> | Env : {djezzyTestResult.env}</div>
+              <div>
+                IP sortante directe : <code>{djezzyTestResult.outbound_ip}</code>
+                {djezzyTestResult.proxy_url && (
+                  <> | Proxy (OAuth2/Subscription) : <code>{djezzyTestResult.proxy_url}</code> ({djezzyTestResult.proxy_outbound_ip || '—'})</>
+                )}
+                {' '}| Env : {djezzyTestResult.env}
+              </div>
               {djezzyTestResult.check_profile && (
                 <div>Check-profile ({djezzyTestResult.check_profile.msisdn}) : {djezzyTestResult.check_profile.eligible ? 'Éligible ✅' : 'Non éligible ❌'}</div>
               )}

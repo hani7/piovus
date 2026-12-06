@@ -50,8 +50,8 @@ class SiteSettings(models.Model):
     djezzy_program_name = models.CharField(max_length=100, blank=True, default='Piove')
     djezzy_discount_percent = models.DecimalField(max_digits=5, decimal_places=2, default=10)
     djezzy_proxy_url = models.CharField(
-        max_length=255, blank=True, default='http://157.90.66.76:3128',
-        help_text="Proxy HTTP/HTTPS utilisé pour OAuth2 et Subscription (excluant check-profile)"
+        max_length=255, blank=True, default='',
+        help_text="Proxy HTTP/HTTPS optionnel utilisé pour OAuth2 et Subscription (excluant check-profile)"
     )
     djezzy_verify_ssl = models.BooleanField(default=True)
 

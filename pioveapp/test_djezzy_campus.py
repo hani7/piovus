@@ -165,6 +165,14 @@ class DjezzyServiceTests(APITestCase):
         self.assertNotIn('proxies', mock_post.call_args[1])
         self.assertNotIn('proxies', mock_get.call_args[1])
 
+    def test_uat_root_base_url_normalizes_to_uat_path(self):
+        from .djezzy_service import _cfg
+        site = SiteSettings.load()
+        site.djezzy_env = 'uat'
+        site.djezzy_base_url = 'https://apim.djezzy.dz'
+        site.save()
+        self.assertEqual(_cfg()['base_url'], 'https://apim.djezzy.dz/uat/')
+
     def test_mock_mode_respects_eligible_whitelist(self):
         site = SiteSettings.load()
         site.djezzy_mock_mode = True

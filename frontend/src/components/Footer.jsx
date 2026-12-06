@@ -133,9 +133,14 @@ export default function Footer() {
               <span className="footer__partner-badge" title="Paiement à la livraison">
                 <img src="/logos/cod.svg" alt="Paiement à la livraison" />
               </span>
-              <span className="footer__partner-badge" title="STUDENT CAMPUCE">
+              <Link
+                to="/compte?tab=register&campus=1"
+                className="footer__partner-badge footer__partner-badge--link"
+                title="Inscription STUDENT CAMPUCE (-10%)"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              >
                 <img src="/logos/logo-campuce.svg" alt="STUDENT CAMPUCE" />
-              </span>
+              </Link>
             </div>
           </div>
         </div>

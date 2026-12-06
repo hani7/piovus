@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, Link, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { useWishlistStore } from '../store/wishlistStore'
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google'
@@ -16,14 +16,27 @@ const FACEBOOK_APP_ID = "FACEBOOK_APP_ID_PLACEHOLDER"
 export default function AccountPage() {
   const { user, login, register, registerB2B, socialLoginAction, isLoading, error, logout, refreshUser } = useAuthStore()
   const navigate = useNavigate()
-  const [activeTab, setActiveTab] = useState('login')
+  const [searchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab')
+  const campusParam = searchParams.get('campus') === '1'
+  const initialTab = tabParam === 'register' || tabParam === 'b2b' ? tabParam : 'login'
+  const [activeTab, setActiveTab] = useState(initialTab)
   const { items: wishlistItems } = useWishlistStore()
   const isB2B = user?.profile?.is_b2b && !user?.profile?.is_b2b_pending
 
   const [loginForm, setLoginForm] = useState({ username: '', password: '' })
   const [registerForm, setRegisterForm] = useState({
-    first_name: '', last_name: '', username: '', email: '', phone: '', password: '', password2: '', is_djezzy_campus: false
+    first_name: '', last_name: '', username: '', email: '', phone: '', password: '', password2: '', is_djezzy_campus: campusParam
   })
+
+  useEffect(() => {
+    if (tabParam === 'register' || tabParam === 'b2b' || tabParam === 'login') {
+      setActiveTab(tabParam)
+    }
+    if (campusParam) {
+      setRegisterForm(prev => (prev.is_djezzy_campus ? prev : { ...prev, is_djezzy_campus: true }))
+    }
+  }, [tabParam, campusParam])
   const [djezzyCheck, setDjezzyCheck] = useState({ status: null, message: '' })
   const [b2bForm, setB2bForm] = useState({
     company_name: '', nrc: '', username: '', email: '', phone: '', password: '', password2: '', nrc_file: null

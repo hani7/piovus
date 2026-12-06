@@ -318,3 +318,41 @@ class DjezzyCampusIntegrationTests(APITestCase):
         self.assertEqual(order.djezzy_campus_discount, Decimal('400.00'))
         self.assertEqual(order.discount_amount, Decimal('400.00'))
         self.assertEqual(order.total, Decimal('4100.00'))
+
+    @override_settings(
+        DJEZZY_ENV='production',
+        DJEZZY_BASE_URL='',
+        DJEZZY_CLIENT_ID='prod-cid',
+        DJEZZY_CLIENT_SECRET='prod-sec',
+        DJEZZY_USERNAME='PIOVE_PROD',
+        DJEZZY_PASSWORD='prod-pass',
+        DJEZZY_MOCK_MODE=False,
+    )
+    def test_production_env_vars_used_when_db_creds_empty(self):
+        from .djezzy_service import _cfg
+        site = SiteSettings.load()
+        site.djezzy_mock_mode = True  # Even if DB still had stale True from earlier dev migration
+        site.djezzy_env = 'uat'
+        site.djezzy_base_url = ''
+        site.djezzy_client_id = ''
+        site.djezzy_client_secret = ''
+        site.djezzy_username = ''
+        site.djezzy_password = ''
+        site.save()
+
+        cfg = _cfg()
+        self.assertEqual(cfg['env'], 'production')
+        self.assertEqual(cfg['base_url'], 'https://apim.djezzy.dz/')
+        self.assertEqual(cfg['client_id'], 'prod-cid')
+        self.assertFalse(cfg['mock_mode'])
+
+        admin = User.objects.create_superuser('admin_djezzy', 'admin@test.dz', 'Pass1234!')
+        self.client.force_authenticate(admin)
+        res = self.client.get('/api/admin/settings/')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data['djezzy_env'], 'production')
+        self.assertEqual(res.data['djezzy_client_id'], 'prod-cid')
+        self.assertTrue(res.data['djezzy_has_client_secret'])
+        self.assertTrue(res.data['djezzy_has_password'])
+        self.assertNotIn('prod-sec', str(res.data))
+        self.assertNotIn('prod-pass', str(res.data))

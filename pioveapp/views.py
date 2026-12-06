@@ -1518,6 +1518,7 @@ class AdminOrderViewSet(viewsets.ModelViewSet):
             # (Total is recalculated on fresh_order below to avoid prefetch cache issues)
 
             try:
+                from .models import UserActivityLog
                 UserActivityLog.objects.create(
                     user=request.user,
                     action=f'Modification manuelle commande #{order.id}: {", ".join(changed) if changed else "items"}',
@@ -2578,27 +2579,31 @@ class AdminSiteSettingsView(APIView):
     permission_classes = [IsAdminUser]
     
     def get(self, request):
+        from django.conf import settings as django_settings
         from .models import SiteSettings
-        settings = SiteSettings.load()
+        from .djezzy_service import _cfg
+
+        site_settings = SiteSettings.load()
+        cfg = _cfg()
         return Response({
-            'is_maintenance_mode': getattr(settings, 'is_maintenance_mode', False),
-            'maintenance_message': getattr(settings, 'maintenance_message', ''),
-            'free_shipping_threshold': float(getattr(settings, 'free_shipping_threshold', 5000)),
-            'new_account_discount_enabled': getattr(settings, 'new_account_discount_enabled', False),
-            'new_account_discount_percent': float(getattr(settings, 'new_account_discount_percent', 0)),
-            'meta_pixel_id': getattr(settings, 'meta_pixel_id', '') or '',
-            'tiktok_pixel_id': getattr(settings, 'tiktok_pixel_id', '') or '',
-            'djezzy_mock_mode': getattr(settings, 'djezzy_mock_mode', True),
-            'djezzy_mock_eligible_numbers': getattr(settings, 'djezzy_mock_eligible_numbers', '') or '',
-            'djezzy_env': getattr(settings, 'djezzy_env', 'uat') or 'uat',
-            'djezzy_base_url': getattr(settings, 'djezzy_base_url', '') or '',
-            'djezzy_client_id': getattr(settings, 'djezzy_client_id', '') or '',
-            'djezzy_has_client_secret': bool(getattr(settings, 'djezzy_client_secret', '')),
-            'djezzy_username': getattr(settings, 'djezzy_username', '') or '',
-            'djezzy_has_password': bool(getattr(settings, 'djezzy_password', '')),
-            'djezzy_program_name': getattr(settings, 'djezzy_program_name', 'Piove') or 'Piove',
-            'djezzy_discount_percent': float(getattr(settings, 'djezzy_discount_percent', 10) or 10),
-            'djezzy_verify_ssl': getattr(settings, 'djezzy_verify_ssl', True),
+            'is_maintenance_mode': getattr(site_settings, 'is_maintenance_mode', False),
+            'maintenance_message': getattr(site_settings, 'maintenance_message', ''),
+            'free_shipping_threshold': float(getattr(site_settings, 'free_shipping_threshold', 5000)),
+            'new_account_discount_enabled': getattr(site_settings, 'new_account_discount_enabled', False),
+            'new_account_discount_percent': float(getattr(site_settings, 'new_account_discount_percent', 0)),
+            'meta_pixel_id': getattr(site_settings, 'meta_pixel_id', '') or '',
+            'tiktok_pixel_id': getattr(site_settings, 'tiktok_pixel_id', '') or '',
+            'djezzy_mock_mode': cfg['mock_mode'],
+            'djezzy_mock_eligible_numbers': cfg['mock_eligible_numbers'],
+            'djezzy_env': cfg['env'],
+            'djezzy_base_url': getattr(site_settings, 'djezzy_base_url', '') or getattr(django_settings, 'DJEZZY_BASE_URL', '') or '',
+            'djezzy_client_id': cfg['client_id'],
+            'djezzy_has_client_secret': bool(cfg['client_secret']),
+            'djezzy_username': cfg['username'],
+            'djezzy_has_password': bool(cfg['password']),
+            'djezzy_program_name': cfg['program_name'],
+            'djezzy_discount_percent': float(getattr(site_settings, 'djezzy_discount_percent', 10) or getattr(django_settings, 'DJEZZY_DISCOUNT_PERCENT', 10) or 10),
+            'djezzy_verify_ssl': cfg['verify_ssl'],
         })
 
     def post(self, request):

@@ -41,7 +41,15 @@ def _load_site_settings():
 def _cfg() -> dict:
     """Read Djezzy API configuration dynamically from SiteSettings with env/settings fallback."""
     site = _load_site_settings()
-    env = (site.djezzy_env if site else None) or getattr(settings, 'DJEZZY_ENV', 'uat') or 'uat'
+    has_db_creds = bool(
+        site and (site.djezzy_client_id or site.djezzy_client_secret or site.djezzy_username or site.djezzy_password)
+    )
+    if has_db_creds:
+        env = site.djezzy_env or getattr(settings, 'DJEZZY_ENV', 'uat') or 'uat'
+        mock_mode = site.djezzy_mock_mode
+    else:
+        env = getattr(settings, 'DJEZZY_ENV', None) or (site.djezzy_env if site else None) or 'uat'
+        mock_mode = getattr(settings, 'DJEZZY_MOCK_MODE', site.djezzy_mock_mode if site is not None else False)
     default_base = 'https://apim.djezzy.dz/uat/' if env == 'uat' else 'https://apim.djezzy.dz/'
     raw_base = (site.djezzy_base_url if site and site.djezzy_base_url else '') or getattr(settings, 'DJEZZY_BASE_URL', '') or default_base
     base_url = raw_base.rstrip('/') + '/'
@@ -51,8 +59,7 @@ def _cfg() -> dict:
     username = (site.djezzy_username if site and site.djezzy_username else '') or getattr(settings, 'DJEZZY_USERNAME', '') or ''
     password = (site.djezzy_password if site and site.djezzy_password else '') or getattr(settings, 'DJEZZY_PASSWORD', '') or ''
     program_name = (site.djezzy_program_name if site and site.djezzy_program_name else '') or getattr(settings, 'DJEZZY_PROGRAM_NAME', 'Piove') or 'Piove'
-    verify_ssl = site.djezzy_verify_ssl if site is not None else bool(getattr(settings, 'DJEZZY_VERIFY_SSL', True))
-    mock_mode = site.djezzy_mock_mode if site is not None else bool(getattr(settings, 'DJEZZY_MOCK_MODE', False))
+    verify_ssl = site.djezzy_verify_ssl if has_db_creds and site is not None else bool(getattr(settings, 'DJEZZY_VERIFY_SSL', True))
     mock_eligible_numbers = (
         site.djezzy_mock_eligible_numbers
         if site is not None and site.djezzy_mock_eligible_numbers

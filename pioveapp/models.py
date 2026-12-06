@@ -32,8 +32,8 @@ class SiteSettings(models.Model):
     )
     # Djezzy Campus Partner API
     djezzy_mock_mode = models.BooleanField(
-        default=True,
-        help_text="Mode test Djezzy Campus (valide les numéros de test sans appeler l'API Djezzy)"
+        default=False,
+        help_text="Mode test STUDENT CAMPUCE (valide les numéros de test sans appeler l'API Djezzy)"
     )
     djezzy_mock_eligible_numbers = models.CharField(
         max_length=500, blank=True, default='0784617942,0780226568',

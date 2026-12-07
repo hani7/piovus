@@ -212,9 +212,17 @@ def _request_token(cfg: dict, payload: dict) -> dict:
         resp.raise_for_status()
         data = resp.json()
     except requests.exceptions.RequestException as exc:
-        body = getattr(getattr(exc, 'response', None), 'text', '')
+        resp_obj = getattr(exc, 'response', None)
+        body = getattr(resp_obj, 'text', '') or ''
+        status_code = getattr(resp_obj, 'status_code', None)
         logger.error('[Djezzy] OAuth2 token error: %s — %s', exc, body)
-        raise DjezzyError("Impossible de s'authentifier auprès de l'API STUDENT CAMPUCE.") from exc
+        detail_text = re.sub(r'<[^>]+>', ' ', body)
+        detail_text = re.sub(r'\s+', ' ', detail_text).strip()[:300]
+        raise DjezzyError(
+            "Impossible de s'authentifier auprès de l'API STUDENT CAMPUCE.",
+            http_status=status_code,
+            detail=detail_text,
+        ) from exc
     except ValueError as exc:
         raise DjezzyError("Réponse OAuth2 invalide de l'API STUDENT CAMPUCE.") from exc
 
@@ -506,6 +514,10 @@ def test_djezzy_connection(test_phone: str = '') -> dict:
         result['success'] = False
         result['oauth_ok'] = False
         result['message'] = str(exc)
+        if exc.http_status:
+            result['error_status'] = exc.http_status
+        if exc.detail:
+            result['error_detail'] = exc.detail
         return result
 
     try:

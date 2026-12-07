@@ -1,4 +1,8 @@
 import { useState, useEffect } from 'react'
+import {
+  Settings, Truck, Gift, BarChart3, Music2, GraduationCap,
+  Save, CheckCircle2, XCircle, Loader2, PlugZap, FlaskConical, Globe,
+} from 'lucide-react'
 import adminClient from '../../api/adminClient'
 
 export default function AdminSettings() {
@@ -105,13 +109,19 @@ export default function AdminSettings() {
   return (
     <div style={{ maxWidth: 720 }}>
       <div className="admin-page-header">
-        <h1 className="admin-page-title">⚙️ Paramètres du Site</h1>
+        <h1 className="admin-page-title" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <Settings size={22} color="#cc0000" />
+          <span>Paramètres du Site</span>
+        </h1>
       </div>
 
       {/* Free Shipping */}
       <div className="admin-card" style={{ marginBottom: 24 }}>
         <div className="admin-card-header">
-          <h2 style={{ fontSize: '1rem', fontWeight: 700 }}>🚚 Livraison Gratuite</h2>
+          <h2 style={{ fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Truck size={18} color="#cc0000" />
+            <span>Livraison Gratuite</span>
+          </h2>
         </div>
         <div style={{ padding: '20px 24px' }}>
           <p style={{ fontSize: '0.88rem', color: 'var(--admin-text-muted)', marginBottom: 16 }}>
@@ -131,10 +141,12 @@ export default function AdminSettings() {
               />
               <span style={{ color: 'var(--admin-text-muted)', whiteSpace: 'nowrap' }}>DA</span>
             </div>
-            <p style={{ fontSize: '0.78rem', color: 'var(--admin-text-muted)', marginTop: 6 }}>
-              {form.free_shipping_threshold > 0
-                ? `✅ Livraison gratuite à partir de ${Number(form.free_shipping_threshold).toLocaleString('fr-DZ')} DA`
-                : '❌ Livraison gratuite désactivée'}
+            <p style={{ fontSize: '0.78rem', color: form.free_shipping_threshold > 0 ? 'var(--admin-success)' : 'var(--admin-text-muted)', marginTop: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+              {form.free_shipping_threshold > 0 ? (
+                <><CheckCircle2 size={14} /> Livraison gratuite à partir de {Number(form.free_shipping_threshold).toLocaleString('fr-DZ')} DA</>
+              ) : (
+                <><XCircle size={14} /> Livraison gratuite désactivée</>
+              )}
             </p>
           </div>
         </div>
@@ -143,7 +155,10 @@ export default function AdminSettings() {
       {/* New Account Discount */}
       <div className="admin-card" style={{ marginBottom: 24 }}>
         <div className="admin-card-header">
-          <h2 style={{ fontSize: '1rem', fontWeight: 700 }}>🎁 Remise Nouvelle Inscription</h2>
+          <h2 style={{ fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Gift size={18} color="#cc0000" />
+            <span>Remise Nouvelle Inscription</span>
+          </h2>
         </div>
         <div style={{ padding: '20px 24px' }}>
           <p style={{ fontSize: '0.88rem', color: 'var(--admin-text-muted)', marginBottom: 20 }}>
@@ -184,8 +199,8 @@ export default function AdminSettings() {
               <span style={{ color: 'var(--admin-text-muted)' }}>%</span>
             </div>
             {form.new_account_discount_enabled && (
-              <p style={{ fontSize: '0.78rem', color: 'var(--admin-success)', marginTop: 6 }}>
-                ✅ Un coupon de {form.new_account_discount_percent}% sera généré à chaque nouvelle inscription.
+              <p style={{ fontSize: '0.78rem', color: 'var(--admin-success)', marginTop: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <CheckCircle2 size={14} /> Un coupon de {form.new_account_discount_percent}% sera généré à chaque nouvelle inscription.
               </p>
             )}
           </div>
@@ -195,7 +210,10 @@ export default function AdminSettings() {
       {/* Meta Pixel */}
       <div className="admin-card" style={{ marginBottom: 24 }}>
         <div className="admin-card-header">
-          <h2 style={{ fontSize: '1rem', fontWeight: 700 }}>📊 Meta Pixel (Facebook)</h2>
+          <h2 style={{ fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <BarChart3 size={18} color="#cc0000" />
+            <span>Meta Pixel (Facebook)</span>
+          </h2>
         </div>
         <div style={{ padding: '20px 24px' }}>
           <p style={{ fontSize: '0.88rem', color: 'var(--admin-text-muted)', marginBottom: 16 }}>
@@ -213,12 +231,12 @@ export default function AdminSettings() {
               maxLength={50}
             />
             {form.meta_pixel_id ? (
-              <p style={{ fontSize: '0.78rem', color: 'var(--admin-success)', marginTop: 6 }}>
-                ✅ Pixel actif — ID: {form.meta_pixel_id}
+              <p style={{ fontSize: '0.78rem', color: 'var(--admin-success)', marginTop: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <CheckCircle2 size={14} /> Pixel actif — ID: {form.meta_pixel_id}
               </p>
             ) : (
-              <p style={{ fontSize: '0.78rem', color: 'var(--admin-text-muted)', marginTop: 6 }}>
-                ❌ Pixel désactivé
+              <p style={{ fontSize: '0.78rem', color: 'var(--admin-text-muted)', marginTop: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <XCircle size={14} /> Pixel désactivé
               </p>
             )}
           </div>
@@ -228,7 +246,10 @@ export default function AdminSettings() {
       {/* TikTok Pixel */}
       <div className="admin-card" style={{ marginBottom: 24 }}>
         <div className="admin-card-header">
-          <h2 style={{ fontSize: '1rem', fontWeight: 700 }}>🎵 TikTok Pixel</h2>
+          <h2 style={{ fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Music2 size={18} color="#cc0000" />
+            <span>TikTok Pixel</span>
+          </h2>
         </div>
         <div style={{ padding: '20px 24px' }}>
           <p style={{ fontSize: '0.88rem', color: 'var(--admin-text-muted)', marginBottom: 16 }}>
@@ -246,12 +267,12 @@ export default function AdminSettings() {
               maxLength={50}
             />
             {form.tiktok_pixel_id ? (
-              <p style={{ fontSize: '0.78rem', color: 'var(--admin-success)', marginTop: 6 }}>
-                ✅ Pixel actif — ID: {form.tiktok_pixel_id}
+              <p style={{ fontSize: '0.78rem', color: 'var(--admin-success)', marginTop: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <CheckCircle2 size={14} /> Pixel actif — ID: {form.tiktok_pixel_id}
               </p>
             ) : (
-              <p style={{ fontSize: '0.78rem', color: 'var(--admin-text-muted)', marginTop: 6 }}>
-                ❌ Pixel désactivé
+              <p style={{ fontSize: '0.78rem', color: 'var(--admin-text-muted)', marginTop: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <XCircle size={14} /> Pixel désactivé
               </p>
             )}
           </div>
@@ -261,7 +282,10 @@ export default function AdminSettings() {
       {/* STUDENT CAMPUCE Partner API */}
       <div className="admin-card" style={{ marginBottom: 24 }}>
         <div className="admin-card-header">
-          <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#358987' }}>🎓 STUDENT CAMPUCE (-10% Produits)</h2>
+          <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#358987', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <GraduationCap size={19} color="#358987" />
+            <span>STUDENT CAMPUCE (-10% Produits)</span>
+          </h2>
         </div>
         <div style={{ padding: '20px 24px' }}>
           <p style={{ fontSize: '0.88rem', color: 'var(--admin-text-muted)', marginBottom: 16 }}>
@@ -279,8 +303,12 @@ export default function AdminSettings() {
                 <span className="toggle-slider" />
               </label>
             </div>
-            <span style={{ fontWeight: 600, color: form.djezzy_mock_mode ? '#b45309' : 'var(--admin-success)' }}>
-              {form.djezzy_mock_mode ? '🧪 Mode Test actif (sans appel API STUDENT CAMPUCE)' : '🌐 Mode API STUDENT CAMPUCE réel actif'}
+            <span style={{ fontWeight: 600, color: form.djezzy_mock_mode ? '#b45309' : 'var(--admin-success)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {form.djezzy_mock_mode ? (
+                <><FlaskConical size={16} /> Mode Test actif (sans appel API STUDENT CAMPUCE)</>
+              ) : (
+                <><Globe size={16} /> Mode API STUDENT CAMPUCE réel actif</>
+              )}
             </span>
           </div>
 
@@ -406,8 +434,12 @@ export default function AdminSettings() {
               onChange={e => setDjezzyTestPhone(e.target.value)}
               placeholder="0784617942"
             />
-            <button type="button" className="btn btn-outline" onClick={handleTestDjezzy} disabled={djezzyTesting}>
-              {djezzyTesting ? 'Test en cours...' : 'Tester la connexion / numéro'}
+            <button type="button" className="btn btn-accent" onClick={handleTestDjezzy} disabled={djezzyTesting}>
+              {djezzyTesting ? (
+                <><Loader2 size={16} className="admin-spin" /> Test en cours...</>
+              ) : (
+                <><PlugZap size={16} /> Tester la connexion / numéro</>
+              )}
             </button>
           </div>
           {djezzyTestResult && (
@@ -438,7 +470,28 @@ export default function AdminSettings() {
                 {' '}| Env : {djezzyTestResult.env}
               </div>
               {djezzyTestResult.check_profile && (
-                <div>Check-profile ({djezzyTestResult.check_profile.msisdn}) : {djezzyTestResult.check_profile.eligible ? 'Éligible ✅' : 'Non éligible ❌'}</div>
+                <div style={{ marginTop: 4 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span>Check-profile ({djezzyTestResult.check_profile.msisdn}) :</span>
+                    {djezzyTestResult.check_profile.eligible ? (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
+                        <CheckCircle2 size={14} /> Éligible
+                      </span>
+                    ) : (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
+                        <XCircle size={14} /> Non éligible
+                      </span>
+                    )}
+                    {djezzyTestResult.check_profile.http_status && (
+                      <span style={{ opacity: 0.75 }}>(HTTP {djezzyTestResult.check_profile.http_status})</span>
+                    )}
+                  </div>
+                  {djezzyTestResult.check_profile.raw && (
+                    <div style={{ marginTop: 2, fontFamily: 'monospace', fontSize: '0.76rem', wordBreak: 'break-all', opacity: 0.85 }}>
+                      Réponse brute : {JSON.stringify(djezzyTestResult.check_profile.raw)}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -447,12 +500,16 @@ export default function AdminSettings() {
 
       {/* Save button */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-        <button className="btn btn-accent" onClick={handleSave} disabled={saving} style={{ minWidth: 160 }}>
-          {saving ? 'Enregistrement...' : '💾 Enregistrer'}
+        <button className="btn btn-accent" onClick={handleSave} disabled={saving} style={{ minWidth: 175, padding: '11px 28px' }}>
+          {saving ? (
+            <><Loader2 size={17} className="admin-spin" /> Enregistrement...</>
+          ) : (
+            <><Save size={17} /> Enregistrer</>
+          )}
         </button>
         {success && (
-          <span style={{ color: 'var(--admin-success)', fontWeight: 600, fontSize: '0.9rem' }}>
-            ✅ Paramètres sauvegardés !
+          <span style={{ color: 'var(--admin-success)', fontWeight: 600, fontSize: '0.9rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <CheckCircle2 size={17} /> Paramètres sauvegardés !
           </span>
         )}
       </div>

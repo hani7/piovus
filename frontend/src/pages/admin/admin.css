@@ -525,25 +525,47 @@
 .badge-danger    { background: rgba(220,38,38,0.12);   color: #dc2626; border: 1px solid rgba(220,38,38,0.25); font-weight: 700; }
 
 /* Buttons */
-.btn-primary {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 9px 24px;
+@keyframes adminSpin {
+  to { transform: rotate(360deg); }
+}
+.admin-spin {
+  animation: adminSpin 0.8s linear infinite;
+}
+
+.btn-primary,
+.admin-app .btn-accent {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 24px;
   border-radius: 50px;
   background: #cc0000;
   color: #fff;
   font-size: 0.85rem;
   font-weight: 600;
+  letter-spacing: 0.03em;
   border: none;
   cursor: pointer;
-  transition: all 0.2s;
+  box-shadow: 0 4px 12px rgba(204, 0, 0, 0.22);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, opacity 0.18s ease;
   white-space: nowrap;
 }
 
-.btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+.btn-primary:hover:not(:disabled),
+.admin-app .btn-accent:hover:not(:disabled) {
+  background: #a80000 !important;
+  color: #fff !important;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(204, 0, 0, 0.32);
+}
+
+.btn-primary:disabled,
+.admin-app .btn-accent:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 
 .btn-secondary {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 9px 24px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 24px;
   border-radius: 50px;
   background: #cc0000;
   color: #fff;
@@ -551,12 +573,16 @@
   font-weight: 500;
   border: none;
   cursor: pointer;
-  transition: all 0.2s;
+  box-shadow: 0 3px 10px rgba(204, 0, 0, 0.18);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, opacity 0.18s ease;
   white-space: nowrap;
 }
 
-.btn-secondary:hover { 
-  opacity: 0.9; transform: translateY(-1px);
+.btn-secondary:hover:not(:disabled) {
+  background: #a80000 !important;
+  color: #fff !important;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(204, 0, 0, 0.28);
 }
 
 .admin-product-extension-btn {

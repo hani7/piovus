@@ -99,6 +99,15 @@ class DjezzyServiceTests(APITestCase):
         mock_get.assert_called_once()
         self.assertIn('/student-campuce/check-profile/213770123456', mock_get.call_args[0][0])
 
+    def test_parse_eligibility_variants(self):
+        from .djezzy_service import _parse_eligibility
+        self.assertTrue(_parse_eligibility({'is-illegible ': 'true'}))
+        self.assertTrue(_parse_eligibility({'is-eligible': True}))
+        self.assertTrue(_parse_eligibility({'isEligible': 'true'}))
+        self.assertTrue(_parse_eligibility({'data': {'eligible': True}}))
+        self.assertFalse(_parse_eligibility({'is-illegible': 'false'}))
+        self.assertFalse(_parse_eligibility({'is-eligible': False}))
+
     @patch('pioveapp.djezzy_service.requests.get')
     @patch('pioveapp.djezzy_service.requests.post')
     def test_check_profile_404_returns_ineligible(self, mock_post, mock_get):

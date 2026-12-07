@@ -270,16 +270,34 @@ def get_access_token(force_refresh: bool = False) -> str:
 def _parse_eligibility(data: dict) -> bool:
     """
     Djezzy's response schema has both `"is-illegible "` (trailing space) and `"is-illegible"`,
-    and values can be boolean or string ("true"/"false").
+    and values can be boolean or string ("true"/"false"). Also accept standard `"is-eligible"`
+    / `"eligible"` variants and 1-level nested payloads (`data`/`result`/`response`).
     """
     if not isinstance(data, dict):
         return False
-    normalized = {str(k).strip().lower(): v for k, v in data.items()}
-    val = normalized.get('is-illegible')
-    if isinstance(val, bool):
-        return val
-    if isinstance(val, str):
-        return val.strip().lower() == 'true'
+
+    candidates = [data]
+    for wrapper_key in ('data', 'result', 'response', 'payload'):
+        nested = data.get(wrapper_key)
+        if isinstance(nested, dict):
+            candidates.append(nested)
+
+    accepted_keys = {
+        'is-illegible', 'is_illegible', 'isillegible',
+        'is-eligible', 'is_eligible', 'iseligible',
+        'eligible',
+    }
+    for obj in candidates:
+        normalized = {str(k).strip().lower(): v for k, v in obj.items()}
+        for key in accepted_keys:
+            if key in normalized:
+                val = normalized[key]
+                if isinstance(val, bool):
+                    return val
+                if isinstance(val, (int, float)):
+                    return val == 1
+                if isinstance(val, str):
+                    return val.strip().lower() in ('true', '1', 'yes')
     return False
 
 
@@ -326,16 +344,19 @@ def check_profile(phone: str) -> dict:
             continue
 
         if resp.status_code == 404:
-            return {'msisdn': msisdn, 'eligible': False, 'raw': _safe_json(resp)}
+            data = _safe_json(resp)
+            logger.info('[Djezzy] check_profile 404 for %s: %s', msisdn, data)
+            return {'msisdn': msisdn, 'eligible': False, 'http_status': 404, 'raw': data}
 
         if resp.status_code == 200:
             data = _safe_json(resp)
-            return {'msisdn': msisdn, 'eligible': _parse_eligibility(data), 'raw': data}
+            logger.info('[Djezzy] check_profile 200 for %s: %s', msisdn, data)
+            return {'msisdn': msisdn, 'eligible': _parse_eligibility(data), 'http_status': 200, 'raw': data}
 
         if resp.status_code == 400:
             data = _safe_json(resp)
             logger.warning('[Djezzy] check_profile 400 for %s: %s', msisdn, data)
-            return {'msisdn': msisdn, 'eligible': False, 'raw': data}
+            return {'msisdn': msisdn, 'eligible': False, 'http_status': 400, 'raw': data}
 
         logger.error('[Djezzy] check_profile HTTP %s for %s: %s', resp.status_code, msisdn, resp.text[:300])
         detail_text = re.sub(r'<[^>]+>', ' ', resp.text or '')

@@ -49,11 +49,11 @@ def _cfg() -> dict:
         site and (site.djezzy_client_id or site.djezzy_client_secret or site.djezzy_username or site.djezzy_password)
     )
     if has_db_creds:
-        env = site.djezzy_env or getattr(settings, 'DJEZZY_ENV', 'uat') or 'uat'
+        env = site.djezzy_env or getattr(settings, 'DJEZZY_ENV', 'production') or 'production'
         mock_mode = site.djezzy_mock_mode
         proxy_url = (site.djezzy_proxy_url or '').strip()
     else:
-        env = getattr(settings, 'DJEZZY_ENV', None) or (site.djezzy_env if site else None) or 'uat'
+        env = getattr(settings, 'DJEZZY_ENV', None) or (site.djezzy_env if site else None) or 'production'
         mock_mode = getattr(settings, 'DJEZZY_MOCK_MODE', site.djezzy_mock_mode if site is not None else False)
         if hasattr(settings, 'DJEZZY_PROXY_URL'):
             proxy_url = (getattr(settings, 'DJEZZY_PROXY_URL') or '').strip()
@@ -64,6 +64,8 @@ def _cfg() -> dict:
     base_url = raw_base.rstrip('/') + '/'
     if env == 'uat' and base_url.lower() == 'https://apim.djezzy.dz/':
         base_url = 'https://apim.djezzy.dz/uat/'
+    elif env == 'production' and base_url.lower() == 'https://apim.djezzy.dz/uat/':
+        base_url = 'https://apim.djezzy.dz/'
 
     client_id = (site.djezzy_client_id if site and site.djezzy_client_id else '') or getattr(settings, 'DJEZZY_CLIENT_ID', '') or ''
     client_secret = (site.djezzy_client_secret if site and site.djezzy_client_secret else '') or getattr(settings, 'DJEZZY_CLIENT_SECRET', '') or ''

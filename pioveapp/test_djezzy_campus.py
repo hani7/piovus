@@ -182,6 +182,14 @@ class DjezzyServiceTests(APITestCase):
         site.save()
         self.assertEqual(_cfg()['base_url'], 'https://apim.djezzy.dz/uat/')
 
+    def test_production_uat_base_url_normalizes_to_root(self):
+        from .djezzy_service import _cfg
+        site = SiteSettings.load()
+        site.djezzy_env = 'production'
+        site.djezzy_base_url = 'https://apim.djezzy.dz/uat/'
+        site.save()
+        self.assertEqual(_cfg()['base_url'], 'https://apim.djezzy.dz/')
+
     def test_source_ip_mounts_source_address_adapter_when_bindable(self):
         from .djezzy_service import _cfg, _http_session
         from .satim_service import _SourceAddressAdapter

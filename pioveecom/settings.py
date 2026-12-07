@@ -275,7 +275,7 @@ YASSIR_ENV            = os.environ.get('YASSIR_ENV', 'staging')
 
 # ─── DJEZZY CAMPUS PARTNER API ───────────────────────────────────────────────
 # 'uat' (https://apim.djezzy.dz/uat/) ou 'production' (https://apim.djezzy.dz/)
-DJEZZY_ENV              = os.environ.get('DJEZZY_ENV', 'uat')
+DJEZZY_ENV              = os.environ.get('DJEZZY_ENV', 'production')
 DJEZZY_BASE_URL         = os.environ.get(
     'DJEZZY_BASE_URL',
     'https://apim.djezzy.dz/uat/' if DJEZZY_ENV == 'uat' else 'https://apim.djezzy.dz/'

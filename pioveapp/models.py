@@ -40,7 +40,7 @@ class SiteSettings(models.Model):
         help_text="Numéros éligibles en mode test, séparés par des virgules"
     )
     djezzy_env = models.CharField(
-        max_length=20, choices=[('uat', 'UAT'), ('production', 'Production')], default='uat'
+        max_length=20, choices=[('uat', 'UAT'), ('production', 'Production')], default='production'
     )
     djezzy_base_url = models.CharField(max_length=255, blank=True, default='')
     djezzy_client_id = models.CharField(max_length=255, blank=True, default='')

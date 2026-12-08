@@ -186,7 +186,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'is_djezzy_campus', 'djezzy_msisdn', 'djezzy_subscribed', 'djezzy_verified_at',
         ]
         read_only_fields = [
-            'is_b2b', 'is_b2b_pending',
+            'is_b2b', 'is_b2b_pending', 'loyalty_points',
             'is_djezzy_campus', 'djezzy_msisdn', 'djezzy_subscribed', 'djezzy_verified_at',
         ]
 

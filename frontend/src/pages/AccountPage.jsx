@@ -553,7 +553,7 @@ export default function AccountPage() {
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="b2b_phone">Téléphone *</label>
-                  <input className="form-input" id="b2b_phone" value={b2bForm.phone} onChange={(e) => setB2bForm({ ...b2bForm, phone: e.target.value })} placeholder="05XX XX XX XX" required />
+                  <input className="form-input" id="b2b_phone" value={b2bForm.phone} onChange={(e) => setB2bForm({ ...b2bForm, phone: e.target.value })} placeholder="07XX XX XX XX" required />
                 </div>
               </div>
 

@@ -60,6 +60,42 @@ class LoyaltyCalculationTests(APITestCase):
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.loyalty_points, 2500)
 
+    def test_profile_shows_earned_points_but_cannot_change_them(self):
+        order = Order.objects.create(user=self.user, status='confirmed', total=Decimal('2500.00'))
+        self.assertEqual(self._set_status(order, 'fulfilled').status_code, 200)
+        self.user.refresh_from_db()
+        self.client.force_authenticate(self.user)
+        response = self.client.get('/api/auth/profile/')
+        self.assertEqual(response.data['profile']['loyalty_points'], 2500)
+
+        response = self.client.patch('/api/auth/profile/', {
+            'profile': {'loyalty_points': 4999, 'phone': '0550998877'},
+        }, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.loyalty_points, 2500)
+        self.assertEqual(self.profile.phone, '0550998877')
+
+    def test_exact_threshold_across_orders_is_visible_in_profile(self):
+        first = Order.objects.create(user=self.user, status='confirmed', total=Decimal('4999.00'))
+        second = Order.objects.create(user=self.user, status='confirmed', total=Decimal('1.00'))
+        self.assertEqual(self._set_status(first, 'fulfilled').status_code, 200)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.loyalty_points, 4999)
+        self.assertFalse(Coupon.objects.filter(user=self.user).exists())
+
+        self.client.force_authenticate(self.admin)
+        response = self.client.post('/api/admin/orders/bulk_update_status/', {
+            'ids': [second.pk], 'status': 'fulfilled',
+        }, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.client.force_authenticate(self.user)
+        response = self.client.get('/api/auth/profile/')
+        self.assertEqual(response.data['profile']['loyalty_points'], 0)
+        self.assertEqual(len(response.data['coupons']), 1)
+        self.assertEqual(Decimal(response.data['coupons'][0]['discount_value']), Decimal('10'))
+
     def test_boutique_confirm_awards_loyalty_points(self):
         boutique_group, _ = Group.objects.get_or_create(name='boutique')
         boutique_user = User.objects.create_user('boutique_staff', password='password123')
